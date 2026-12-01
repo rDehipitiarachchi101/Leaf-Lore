@@ -14,14 +14,16 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
+import static com.leaflore.TestAuth.demoReader;
 import static org.hamcrest.Matchers.hasSize;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Round trip against a real Postgres (Docker via Testcontainers), using the seeded demo reader:
+ * Round trip against a real Postgres (Docker via Testcontainers), logged in as the seeded demo reader:
  * daily goal 20, current read "The Lantern Orchard" (ISBN 9780000000002, ASIN B0DEMO0001).
  * Each test rolls back, so they don't see each other's sessions.
  */
@@ -40,14 +42,14 @@ class SessionApiTests {
 
 	@Test
 	void loggedSessionCanBeReadBackWithEverythingNeededToDrawTheLeaf() throws Exception {
-		mvc.perform(post("/api/me/current-read/sessions").contentType(MediaType.APPLICATION_JSON).content("""
+		mvc.perform(post("/api/me/current-read/sessions").with(demoReader()).with(csrf()).contentType(MediaType.APPLICATION_JSON).content("""
 				{"pagesRead": 14, "localDate": "%s",
 				 "pulledForward": "The orchard map chapter", "dragged": "Slow council scene"}
 				""".formatted(today())))
 			.andExpect(status().isCreated())
 			.andExpect(jsonPath("$.goalPages").value(20));
 
-		mvc.perform(get("/api/books/sessions").param("isbn", "9780000000002"))
+		mvc.perform(get("/api/books/sessions").with(demoReader()).param("isbn", "9780000000002"))
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$", hasSize(1)))
 			.andExpect(jsonPath("$[0].localDate").value(today()))
@@ -57,13 +59,13 @@ class SessionApiTests {
 			.andExpect(jsonPath("$[0].dragged").value("Slow council scene"));
 
 		// Same book found by ASIN alone
-		mvc.perform(get("/api/books/sessions").param("asin", "B0DEMO0001"))
+		mvc.perform(get("/api/books/sessions").with(demoReader()).param("asin", "B0DEMO0001"))
 			.andExpect(jsonPath("$", hasSize(1)));
 	}
 
 	@Test
 	void goalSentByTheClientIsIgnoredInFavourOfTheServersGoal() throws Exception {
-		mvc.perform(post("/api/me/current-read/sessions").contentType(MediaType.APPLICATION_JSON).content("""
+		mvc.perform(post("/api/me/current-read/sessions").with(demoReader()).with(csrf()).contentType(MediaType.APPLICATION_JSON).content("""
 				{"pagesRead": 5, "localDate": "%s", "goalPages": 1,
 				 "pulledForward": "a", "dragged": "b"}
 				""".formatted(today())))
@@ -73,7 +75,7 @@ class SessionApiTests {
 
 	@Test
 	void rejectsNonPositivePagesAndBlankReflections() throws Exception {
-		mvc.perform(post("/api/me/current-read/sessions").contentType(MediaType.APPLICATION_JSON).content("""
+		mvc.perform(post("/api/me/current-read/sessions").with(demoReader()).with(csrf()).contentType(MediaType.APPLICATION_JSON).content("""
 				{"pagesRead": 0, "localDate": "%s", "pulledForward": " ", "dragged": "b"}
 				""".formatted(today())))
 			.andExpect(status().isBadRequest());
@@ -81,7 +83,7 @@ class SessionApiTests {
 
 	@Test
 	void rejectsADateFarFromToday() throws Exception {
-		mvc.perform(post("/api/me/current-read/sessions").contentType(MediaType.APPLICATION_JSON).content("""
+		mvc.perform(post("/api/me/current-read/sessions").with(demoReader()).with(csrf()).contentType(MediaType.APPLICATION_JSON).content("""
 				{"pagesRead": 5, "localDate": "2020-01-01", "pulledForward": "a", "dragged": "b"}
 				"""))
 			.andExpect(status().isBadRequest());
@@ -89,16 +91,16 @@ class SessionApiTests {
 
 	@Test
 	void unknownBookIsNotFound() throws Exception {
-		mvc.perform(get("/api/books/sessions").param("isbn", "0000000000000")).andExpect(status().isNotFound());
+		mvc.perform(get("/api/books/sessions").with(demoReader()).param("isbn", "0000000000000")).andExpect(status().isNotFound());
 	}
 
 	@Test
 	void bootstrapEndpointsReturnTheCurrentReadAndGoal() throws Exception {
-		mvc.perform(get("/api/me/current-read"))
+		mvc.perform(get("/api/me/current-read").with(demoReader()))
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.book.title").value("The Lantern Orchard"))
 			.andExpect(jsonPath("$.book.pageCount").value(312));
-		mvc.perform(get("/api/me/goal")).andExpect(jsonPath("$.dailyPageGoal").value(20));
+		mvc.perform(get("/api/me/goal").with(demoReader())).andExpect(jsonPath("$.dailyPageGoal").value(20));
 	}
 
 }

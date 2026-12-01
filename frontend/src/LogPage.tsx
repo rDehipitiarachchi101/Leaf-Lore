@@ -1,12 +1,13 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { getCurrentRead, getGoal, getSessions, localToday, logSession, type CurrentRead, type Session } from './api'
+import { ApiError, getCurrentRead, getGoal, getSessions, localToday, logSession, type CurrentRead, type Me, type Session } from './api'
 import { Cluster } from './Cluster'
 
-export function LogPage() {
+export function LogPage({ me, onLogout }: { me: Me; onLogout: () => void }) {
   const [currentRead, setCurrentRead] = useState<CurrentRead | null>(null)
   const [goal, setGoal] = useState<number | null>(null)
   const [sessions, setSessions] = useState<Session[]>([])
   const [loadError, setLoadError] = useState<string | null>(null)
+  const [noCurrentRead, setNoCurrentRead] = useState(false)
 
   const [pagesRead, setPagesRead] = useState('')
   const [pulledForward, setPulledForward] = useState('')
@@ -25,7 +26,10 @@ export function LogPage() {
         setGoal(g.dailyPageGoal)
         setSessions(await getSessions(read.book))
       })
-      .catch((e: Error) => setLoadError(e.message))
+      .catch((e: Error) => {
+        if (e instanceof ApiError && e.status === 404) setNoCurrentRead(true)
+        else setLoadError(e.message)
+      })
   }, [])
 
   async function handleSubmit(e: FormEvent) {
@@ -47,14 +51,36 @@ export function LogPage() {
     }
   }
 
-  if (loadError) return <main className="page"><p role="alert">Couldn't load: {loadError}</p></main>
-  if (!currentRead || goal === null) return <main className="page"><p className="muted">Loading…</p></main>
+  const topBar = (
+    <nav className="topbar">
+      <span className="muted">
+        {me.displayName}
+        {me.demo && ' · demo'}
+      </span>
+      <button onClick={onLogout}>Log out</button>
+    </nav>
+  )
+
+  if (loadError) return <main className="page">{topBar}<p role="alert">Couldn't load: {loadError}</p></main>
+  if (noCurrentRead) {
+    return (
+      <main className="page">
+        {topBar}
+        <section className="card">
+          <h1>Plant your first book</h1>
+          <p className="muted">You don't have a current read yet. Adding books is coming next.</p>
+        </section>
+      </main>
+    )
+  }
+  if (!currentRead || goal === null) return <main className="page">{topBar}<p className="muted">Loading…</p></main>
 
   const { book } = currentRead
   const currentPage = currentRead.startingPage + sessions.reduce((sum, s) => sum + s.pagesRead, 0)
 
   return (
     <main className="page">
+      {topBar}
       <header className="book card">
         <p className="eyebrow">Current read</p>
         <h1>{book.title}</h1>
