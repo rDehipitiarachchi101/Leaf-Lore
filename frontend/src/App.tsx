@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
 import { getMe, logout, UNAUTHORIZED_EVENT, type Me } from './api'
+import { Backdrop } from './Backdrop'
+import { Defs } from './Defs'
 import { LoginPage } from './LoginPage'
 import { LogPage } from './LogPage'
 
@@ -19,7 +21,17 @@ export default function App() {
     setMe(null)
   }
 
-  if (me === undefined) return <main className="page"><p className="muted">Loading…</p></main>
-  if (me === null) return <LoginPage onLoggedIn={setMe} />
-  return <LogPage me={me} onLogout={handleLogout} />
+  return (
+    <>
+      <Defs />
+      <Backdrop />
+      {me === undefined ? (
+        <main className="page"><p className="muted">Loading…</p></main>
+      ) : me === null ? (
+        <LoginPage onLoggedIn={setMe} />
+      ) : (
+        <LogPage me={me} onLogout={handleLogout} />
+      )}
+    </>
+  )
 }
