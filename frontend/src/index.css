@@ -1,6 +1,8 @@
 /*
  * Two themes, one set of tokens. Components only ever use the tokens,
- * so the browser's light/dark setting swaps the whole look.
+ * so flipping data-theme on <html> swaps the whole look.
+ * theme.ts (and a tiny script in index.html, before first paint) always sets
+ * data-theme to "light" or "dark", resolving the System choice from the OS setting.
  */
 
 /* Light: stone, paper and sage under daylight */
@@ -29,28 +31,26 @@
 }
 
 /* Dark: the same garden at dusk */
-@media (prefers-color-scheme: dark) {
-  :root {
-    --ground: #0d1916;
-    --paper: #14241f;
-    --paper-sunk: #0f1d19;
-    --ink: #ece6d6;
-    --ink-muted: #a3a08f;
-    --rule: rgba(236, 230, 214, 0.12);
-    --leaf-lit: #a7bd76;
-    --leaf-shade: #6a8150;
-    --leaf-vein: #c2d093;
-    --bark: #6a6c48;
-    --bark-grain: #9a9a6f;
-    --gold: #d6b366;
-    --gold-ink: #d6b366;
-    --error: #e39a8c;
-    --shadow-rgb: 0, 0, 0;
-    --shadow-strength: 0.5;
-    --plant-shadow: rgba(0, 0, 0, 0.32);
-    --grain-opacity: 0.22;
-    color-scheme: dark;
-  }
+:root[data-theme='dark'] {
+  --ground: #0d1916;
+  --paper: #14241f;
+  --paper-sunk: #0f1d19;
+  --ink: #ece6d6;
+  --ink-muted: #a3a08f;
+  --rule: rgba(236, 230, 214, 0.12);
+  --leaf-lit: #a7bd76;
+  --leaf-shade: #6a8150;
+  --leaf-vein: #c2d093;
+  --bark: #6a6c48;
+  --bark-grain: #9a9a6f;
+  --gold: #d6b366;
+  --gold-ink: #d6b366;
+  --error: #e39a8c;
+  --shadow-rgb: 0, 0, 0;
+  --shadow-strength: 0.5;
+  --plant-shadow: rgba(0, 0, 0, 0.32);
+  --grain-opacity: 0.22;
+  color-scheme: dark;
 }
 
 * { box-sizing: border-box; }
@@ -74,9 +74,7 @@ body::before {
   mix-blend-mode: multiply;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.4  0 0 0 0 0.37  0 0 0 0 0.3  0 0 0 0.55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
-@media (prefers-color-scheme: dark) {
-  body::before { mix-blend-mode: screen; }
-}
+:root[data-theme='dark'] body::before { mix-blend-mode: screen; }
 
 #root { position: relative; }
 /* Content sits above the backdrop shadows */
@@ -167,9 +165,18 @@ button.link:hover:not(:disabled) { color: var(--ink); }
 /* Shadows cast by the leaves and backdrop take their color from the theme */
 .paper-shadow { flood-color: rgb(var(--shadow-rgb)); flood-opacity: calc(var(--shadow-strength) * 1.6); }
 
+/* Theme picker: three small segments, the current one underlined in gold */
+.theme-picker { display: inline-flex; gap: 14px; border: 0; margin: 0; padding: 0; }
+.theme-picker legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.theme-picker label { cursor: pointer; padding: 4px 0; border-bottom: 1px solid transparent; color: var(--ink-muted); display: inline; }
+.theme-picker input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.theme-picker label:has(input:checked) { color: var(--ink); border-bottom-color: var(--gold); }
+.theme-picker label:has(input:focus-visible) { outline: 1px solid var(--gold); outline-offset: 3px; }
+
 /* Top bar */
-.topbar { display: flex; justify-content: space-between; align-items: center; gap: 16px; color: var(--ink-muted); }
-.topbar__who { display: flex; gap: 18px; align-items: center; }
+.topbar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 16px; color: var(--ink-muted); }
+.topbar__who { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px 18px; align-items: center; }
+.topbar__who > span { white-space: nowrap; }
 
 /* Login */
 .login {
