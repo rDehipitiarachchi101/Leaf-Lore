@@ -1,6 +1,7 @@
 import type { Session } from './api'
 import { Leaf } from './Leaf'
 import { leafPosition } from './leafPosition'
+import { Twig } from './Twig'
 
 const SPACING = 14 // k in the spiral formula
 const PAD = 52 // room for a full-size leaf and its shadow around the outermost stems
@@ -24,7 +25,13 @@ export function Cluster({ sessions, today }: { sessions: Session[]; today: strin
       role="img"
       aria-label={`${sessions.length} reading session${sessions.length === 1 ? '' : 's'} on this book`}
     >
-      <circle r={2.5} className="cluster__center" />
+      {/* The branch: one twig out to each leaf, lit and shadowed as one piece of wood */}
+      <g filter="url(#relief)">
+        {placed.map(({ s, x, y }, i) => (
+          <Twig key={s.id} x={x} y={y} bend={i % 2 === 0 ? 1 : -1} />
+        ))}
+        <circle r={4.2} className="twig twig__knot" />
+      </g>
       {placed.map(({ s, x, y }) => (
         <Leaf key={s.id} session={s} x={x} y={y} isToday={s.localDate === today} />
       ))}
