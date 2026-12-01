@@ -105,3 +105,11 @@ button.primary { background: var(--sap); color: var(--ground); border-color: var
 /* Reflections */
 .entries { list-style: none; padding: 0; margin: 0; display: grid; gap: 14px; }
 .entries li { border-top: 1px solid var(--line); padding-top: 12px; }
+
+/* Auth */
+.tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 8px; }
+.tab { border-radius: 8px; }
+.tab--active { background: var(--ground); border-color: var(--sap); }
+.login__fields { display: grid; gap: 14px; }
+.hint { font-weight: 400; font-size: 0.85rem; }
+.topbar { display: flex; justify-content: space-between; align-items: center; }

@@ -37,25 +37,76 @@ export type LogSessionInput = {
   dragged: string
 }
 
-async function request<T>(url: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(url, init)
-  if (!res.ok) {
-    const problem = await res.json().catch(() => null)
-    throw new Error(problem?.detail ?? `${res.status} ${res.statusText}`)
+export type Me = {
+  id: number
+  displayName: string
+  email: string
+  dailyPageGoal: number
+  demo: boolean
+}
+
+export class ApiError extends Error {
+  readonly status: number
+  constructor(status: number, message: string) {
+    super(message)
+    this.status = status
   }
+}
+
+/** Fired whenever the server says we're not logged in, so the app can show the login screen. */
+export const UNAUTHORIZED_EVENT = 'leaflore:unauthorized'
+
+/** Spring Security puts the CSRF token in a readable cookie; it must be echoed back in a header. */
+function csrfToken(): string | null {
+  const match = document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]+)/)
+  return match ? decodeURIComponent(match[1]) : null
+}
+
+/** Make sure a CSRF cookie exists (logout clears it), fetching a fresh one if needed. */
+async function ensureCsrfToken(): Promise<string | null> {
+  if (!csrfToken()) await fetch('/api/auth/csrf', { credentials: 'same-origin' })
+  return csrfToken()
+}
+
+async function request<T>(url: string, init: RequestInit = {}): Promise<T> {
+  const headers = new Headers(init.headers)
+  const method = (init.method ?? 'GET').toUpperCase()
+  if (method !== 'GET') {
+    const token = await ensureCsrfToken()
+    if (token) headers.set('X-XSRF-TOKEN', token)
+  }
+  const res = await fetch(url, { ...init, headers, credentials: 'same-origin' })
+  if (!res.ok) {
+    if (res.status === 401 && !url.startsWith('/api/auth/')) {
+      window.dispatchEvent(new Event(UNAUTHORIZED_EVENT))
+    }
+    const problem = await res.json().catch(() => null)
+    throw new ApiError(res.status, problem?.detail ?? `${res.status} ${res.statusText}`)
+  }
+  if (res.status === 204) return undefined as T
   return res.json() as Promise<T>
 }
+
+const postJson = <T>(url: string, body?: unknown) =>
+  request<T>(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  })
+
+// Auth
+export const getMe = () => request<Me>('/api/auth/me')
+export const login = (email: string, password: string) => postJson<Me>('/api/auth/login', { email, password })
+export const signup = (input: { displayName: string; email: string; password: string; dailyPageGoal: number }) =>
+  postJson<Me>('/api/auth/signup', input)
+export const tryDemo = () => postJson<Me>('/api/auth/demo')
+export const logout = () => postJson<void>('/api/auth/logout')
 
 export const getCurrentRead = () => request<CurrentRead>('/api/me/current-read')
 
 export const getGoal = () => request<{ dailyPageGoal: number }>('/api/me/goal')
 
-export const logSession = (input: LogSessionInput) =>
-  request<Session>('/api/me/current-read/sessions', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(input),
-  })
+export const logSession = (input: LogSessionInput) => postJson<Session>('/api/me/current-read/sessions', input)
 
 export function getSessions(book: Pick<Book, 'isbn' | 'asin'>) {
   const params = new URLSearchParams()

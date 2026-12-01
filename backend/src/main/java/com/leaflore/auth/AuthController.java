@@ -1,0 +1,144 @@
+package com.leaflore.auth;
+
+import com.leaflore.auth.AuthRequests.LoginRequest;
+import com.leaflore.auth.AuthRequests.MeView;
+import com.leaflore.auth.AuthRequests.SignupRequest;
+import com.leaflore.user.AppUser;
+import com.leaflore.user.AppUserRepository;
+import com.leaflore.user.CurrentUser;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import jakarta.validation.Valid;
+
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.AuthenticationException;
+import org.springframework.security.core.context.SecurityContext;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.web.csrf.CsrfToken;
+import org.springframework.security.web.context.SecurityContextRepository;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
+
+/** Signup, login and demo entry. Logout is handled by Spring Security at POST /api/auth/logout. */
+@RestController
+@RequestMapping("/api/auth")
+class AuthController {
+
+	/** Same message for an unknown email and a wrong password, so login can't be used to probe for accounts. */
+	private static final String BAD_LOGIN = "Email or password is incorrect";
+
+	private final AppUserRepository users;
+
+	private final PasswordEncoder passwordEncoder;
+
+	private final AuthenticationManager authenticationManager;
+
+	private final SecurityContextRepository securityContextRepository;
+
+	private final LoginAttemptLimiter limiter;
+
+	private final CurrentUser currentUser;
+
+	private final long demoUserId;
+
+	AuthController(AppUserRepository users, PasswordEncoder passwordEncoder, AuthenticationManager authenticationManager,
+			SecurityContextRepository securityContextRepository, LoginAttemptLimiter limiter, CurrentUser currentUser,
+			@Value("${leaflore.demo-user-id}") long demoUserId) {
+		this.users = users;
+		this.passwordEncoder = passwordEncoder;
+		this.authenticationManager = authenticationManager;
+		this.securityContextRepository = securityContextRepository;
+		this.limiter = limiter;
+		this.currentUser = currentUser;
+		this.demoUserId = demoUserId;
+	}
+
+	@PostMapping("/signup")
+	@ResponseStatus(HttpStatus.CREATED)
+	@Transactional
+	MeView signup(@Valid @RequestBody SignupRequest request, HttpServletRequest http, HttpServletResponse response) {
+		String email = Emails.normalize(request.email());
+		if (users.existsByEmail(email)) {
+			throw new ResponseStatusException(HttpStatus.CONFLICT, "An account with that email already exists");
+		}
+		AppUser user = users.save(new AppUser(request.displayName().strip(), email,
+				passwordEncoder.encode(request.password()), request.dailyPageGoal()));
+		startSession(AppUserDetails.from(user), http, response);
+		return toView(user);
+	}
+
+	@PostMapping("/login")
+	MeView login(@Valid @RequestBody LoginRequest request, HttpServletRequest http, HttpServletResponse response) {
+		String email = Emails.normalize(request.email());
+		String limitKey = email + "|" + http.getRemoteAddr();
+		if (limiter.isBlocked(limitKey)) {
+			throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "Too many attempts. Try again in a few minutes.");
+		}
+		Authentication authentication;
+		try {
+			authentication = authenticationManager
+				.authenticate(UsernamePasswordAuthenticationToken.unauthenticated(email, request.password()));
+		}
+		catch (AuthenticationException e) {
+			limiter.recordFailure(limitKey);
+			throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, BAD_LOGIN);
+		}
+		limiter.reset(limitKey);
+		AppUserDetails principal = (AppUserDetails) authentication.getPrincipal();
+		startSession(principal, http, response);
+		return toView(users.findById(principal.getId()).orElseThrow());
+	}
+
+	/** "Try the demo": logs into the shared demo account without any password. */
+	@PostMapping("/demo")
+	MeView demo(HttpServletRequest http, HttpServletResponse response) {
+		AppUser demoUser = users.findById(demoUserId)
+			.orElseThrow(() -> new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Demo account is missing"));
+		startSession(AppUserDetails.from(demoUser), http, response);
+		return toView(demoUser);
+	}
+
+	@GetMapping("/me")
+	MeView me() {
+		return toView(currentUser.get());
+	}
+
+	/**
+	 * Hands the browser a fresh XSRF-TOKEN cookie. Needed after logout, which clears the old one,
+	 * so the next login POST has a token to echo back.
+	 */
+	@GetMapping("/csrf")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	void csrf(CsrfToken token) {
+		token.getToken(); // reading the deferred token makes Spring write the cookie
+	}
+
+	private void startSession(AppUserDetails principal, HttpServletRequest http, HttpServletResponse response) {
+		principal.eraseCredentials();
+		// New session id on login, so a session id planted before login (session fixation) is useless
+		if (http.getSession(false) != null) {
+			http.changeSessionId();
+		}
+		SecurityContext context = SecurityContextHolder.createEmptyContext();
+		context.setAuthentication(UsernamePasswordAuthenticationToken.authenticated(principal, null, principal.getAuthorities()));
+		SecurityContextHolder.setContext(context);
+		securityContextRepository.saveContext(context, http, response);
+	}
+
+	private MeView toView(AppUser user) {
+		return new MeView(user.getId(), user.getDisplayName(), user.getEmail(), user.getDailyPageGoal(),
+				user.getId() == demoUserId);
+	}
+
+}
