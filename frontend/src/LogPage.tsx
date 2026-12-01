@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { ApiError, getCurrentRead, getGoal, getSessions, localToday, logSession, type CurrentRead, type Me, type Session } from './api'
 import { Cluster } from './Cluster'
 import { FoilText } from './FoilText'
+import { ThemePicker } from './ThemePicker'
 
 export function LogPage({ me, onLogout }: { me: Me; onLogout: () => void }) {
   const [currentRead, setCurrentRead] = useState<CurrentRead | null>(null)
@@ -56,6 +57,7 @@ export function LogPage({ me, onLogout }: { me: Me; onLogout: () => void }) {
     <nav className="topbar">
       <FoilText className="foil-text--small">Leaf & Lore</FoilText>
       <span className="topbar__who">
+        <ThemePicker />
         <span>
           {me.displayName}
           {me.demo && ' · demo'}

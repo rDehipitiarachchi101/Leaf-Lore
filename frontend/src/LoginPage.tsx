@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { login, signup, tryDemo, type Me } from './api'
 import { FoilText } from './FoilText'
+import { ThemePicker } from './ThemePicker'
 
 type Mode = 'login' | 'signup'
 
@@ -87,6 +88,7 @@ export function LoginPage({ onLoggedIn }: { onLoggedIn: (me: Me) => void }) {
       </div>
 
       <button className="link" onClick={() => run(tryDemo)} disabled={busy}>Or wander the demo garden →</button>
+      <ThemePicker />
     </main>
   )
 }

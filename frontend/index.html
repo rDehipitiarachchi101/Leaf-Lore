@@ -8,6 +8,12 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600&family=Karla:wght@400;600&display=swap" rel="stylesheet" />
     <title>Leaf &amp; Lore</title>
+    <!-- Set the theme before first paint (same rule as src/theme.ts) so the page never flashes the wrong one -->
+    <script>
+      try { var choice = localStorage.getItem('leaflore-theme') } catch (e) {}
+      var dark = choice === 'dark' || (choice !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches)
+      document.documentElement.dataset.theme = dark ? 'dark' : 'light'
+    </script>
   </head>
   <body>
     <div id="root"></div>
