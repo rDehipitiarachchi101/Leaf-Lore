@@ -3,7 +3,7 @@ import { Leaf } from './Leaf'
 import { leafPosition } from './leafPosition'
 
 const SPACING = 14 // k in the spiral formula
-const PAD = 44 // room for a full-size leaf around the outermost stems
+const PAD = 52 // room for a full-size leaf and its shadow around the outermost stems
 
 /** One book's cluster: one leaf per session, placed by leafPosition(i). */
 export function Cluster({ sessions, today }: { sessions: Session[]; today: string }) {
@@ -24,7 +24,7 @@ export function Cluster({ sessions, today }: { sessions: Session[]; today: strin
       role="img"
       aria-label={`${sessions.length} reading session${sessions.length === 1 ? '' : 's'} on this book`}
     >
-      <circle r={3} className="cluster__center" />
+      <circle r={2.5} className="cluster__center" />
       {placed.map(({ s, x, y }) => (
         <Leaf key={s.id} session={s} x={x} y={y} isToday={s.localDate === today} />
       ))}

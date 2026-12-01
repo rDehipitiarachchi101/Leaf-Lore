@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { login, signup, tryDemo, type Me } from './api'
+import { FoilText } from './FoilText'
 
 type Mode = 'login' | 'signup'
 
@@ -35,7 +36,7 @@ export function LoginPage({ onLoggedIn }: { onLoggedIn: (me: Me) => void }) {
 
   return (
     <main className="login">
-      <h1 className="brand">Leaf &amp; Lore</h1>
+      <h1 className="brand"><FoilText>Leaf & Lore</FoilText></h1>
       <p className="tagline">Read a little each day, say what it stirred, watch a leaf grow.</p>
 
       <div className="card login__form">
@@ -85,7 +86,7 @@ export function LoginPage({ onLoggedIn }: { onLoggedIn: (me: Me) => void }) {
         </form>
       </div>
 
-      <button onClick={() => run(tryDemo)} disabled={busy}>Try the demo</button>
+      <button className="link" onClick={() => run(tryDemo)} disabled={busy}>Or wander the demo garden →</button>
     </main>
   )
 }

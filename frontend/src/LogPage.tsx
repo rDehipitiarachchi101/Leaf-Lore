@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { ApiError, getCurrentRead, getGoal, getSessions, localToday, logSession, type CurrentRead, type Me, type Session } from './api'
 import { Cluster } from './Cluster'
+import { FoilText } from './FoilText'
 
 export function LogPage({ me, onLogout }: { me: Me; onLogout: () => void }) {
   const [currentRead, setCurrentRead] = useState<CurrentRead | null>(null)
@@ -53,11 +54,14 @@ export function LogPage({ me, onLogout }: { me: Me; onLogout: () => void }) {
 
   const topBar = (
     <nav className="topbar">
-      <span className="muted">
-        {me.displayName}
-        {me.demo && ' · demo'}
+      <FoilText className="foil-text--small">Leaf & Lore</FoilText>
+      <span className="topbar__who">
+        <span>
+          {me.displayName}
+          {me.demo && ' · demo'}
+        </span>
+        <button className="link" onClick={onLogout}>Log out</button>
       </span>
-      <button onClick={onLogout}>Log out</button>
     </nav>
   )
 
@@ -82,9 +86,12 @@ export function LogPage({ me, onLogout }: { me: Me; onLogout: () => void }) {
     <main className="page">
       {topBar}
       <header className="book card">
-        <p className="eyebrow">Current read</p>
-        <h1>{book.title}</h1>
-        <p>{book.authors}</p>
+        <div>
+          <p className="eyebrow">Current read</p>
+          <h1>{book.title}</h1>
+          <p className="book__byline">{book.authors}</p>
+          <p className="muted book__progress">Page {currentPage} of {book.pageCount ?? '?'} · Daily goal {goal} pages</p>
+        </div>
         <dl className="facts">
           <div><dt>Genre</dt><dd>{book.genre ?? '—'}</dd></div>
           <div><dt>Format</dt><dd>{book.format ?? '—'}</dd></div>
@@ -93,48 +100,53 @@ export function LogPage({ me, onLogout }: { me: Me; onLogout: () => void }) {
           <div><dt>ISBN</dt><dd>{book.isbn ?? '—'}</dd></div>
           <div><dt>ASIN</dt><dd>{book.asin ?? '—'}</dd></div>
         </dl>
-        <p className="muted">Page {currentPage} of {book.pageCount ?? '?'} · Daily goal {goal} pages</p>
       </header>
 
-      <section className="card">
-        <h2>Today's leaf</h2>
-        <form className="log" onSubmit={handleSubmit}>
-          <label>
-            Pages read this sitting
-            <input type="number" min={1} max={2000} required value={pagesRead} onChange={(e) => setPagesRead(e.target.value)} />
-          </label>
-          <label>
-            What pulled you forward?
-            <textarea required maxLength={2000} rows={2} value={pulledForward} onChange={(e) => setPulledForward(e.target.value)} />
-          </label>
-          <label>
-            What dragged?
-            <textarea required maxLength={2000} rows={2} value={dragged} onChange={(e) => setDragged(e.target.value)} />
-          </label>
-          <button className="primary" type="submit" disabled={saving}>{saving ? 'Growing…' : 'Grow a leaf'}</button>
-          {saveError && <p role="alert" className="error">{saveError}</p>}
-        </form>
-      </section>
+      <div className="garden">
+        <section className="card">
+          <h2>Today's leaf</h2>
+          <form className="log" onSubmit={handleSubmit}>
+            <label>
+              Pages read this sitting
+              <input type="number" min={1} max={2000} required value={pagesRead} onChange={(e) => setPagesRead(e.target.value)} />
+            </label>
+            <label>
+              What pulled you forward?
+              <textarea required maxLength={2000} rows={2} value={pulledForward} onChange={(e) => setPulledForward(e.target.value)} />
+            </label>
+            <label>
+              What dragged?
+              <textarea required maxLength={2000} rows={2} value={dragged} onChange={(e) => setDragged(e.target.value)} />
+            </label>
+            <button className="primary" type="submit" disabled={saving}>{saving ? 'Growing…' : 'Grow a leaf'}</button>
+            {saveError && <p role="alert" className="error">{saveError}</p>}
+          </form>
+        </section>
 
-      <section className="card">
-        <h2>{book.title}'s cluster</h2>
-        {sessions.length === 0 ? (
-          <p className="muted">No leaves yet. Log a sitting to grow the first one.</p>
-        ) : (
-          <>
+        <section className="card">
+          <h2>The cluster so far</h2>
+          {sessions.length === 0 ? (
+            <p className="muted">No leaves yet. Log a sitting to grow the first one.</p>
+          ) : (
             <Cluster sessions={sessions} today={today} />
-            <ol className="entries">
-              {[...sessions].reverse().map((s) => (
-                <li key={s.id}>
-                  <p className="eyebrow">{s.localDate} · {s.pagesRead} / {s.goalPages} pages</p>
-                  <p><span className="muted">Pulled forward:</span> {s.pulledForward}</p>
-                  <p><span className="muted">Dragged:</span> {s.dragged}</p>
-                </li>
-              ))}
-            </ol>
-          </>
-        )}
-      </section>
+          )}
+        </section>
+      </div>
+
+      {sessions.length > 0 && (
+        <section className="card">
+          <h2>Reflections</h2>
+          <ol className="entries">
+            {[...sessions].reverse().map((s) => (
+              <li key={s.id}>
+                <p className="eyebrow">{s.localDate} · <strong>{s.pagesRead}</strong> / {s.goalPages} pages</p>
+                <p><span className="muted">Pulled forward:</span> {s.pulledForward}</p>
+                <p><span className="muted">Dragged:</span> {s.dragged}</p>
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
     </main>
   )
 }
