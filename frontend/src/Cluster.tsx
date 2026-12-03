@@ -1,4 +1,5 @@
 import type { Session } from './api'
+import { GlassCord } from './GlassCord'
 import { Leaf } from './Leaf'
 import { leafPosition } from './leafPosition'
 import { Twig } from './Twig'
@@ -35,6 +36,8 @@ export function Cluster({ sessions, today }: { sessions: Session[]; today: strin
       {placed.map(({ s, x, y }) => (
         <Leaf key={s.id} session={s} x={x} y={y} isToday={s.localDate === today} />
       ))}
+      {/* On top: it's clear glass, so the leaves show through it */}
+      <GlassCord leafCount={placed.length} k={SPACING} />
     </svg>
   )
 }
