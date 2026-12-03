@@ -61,6 +61,18 @@ export function Defs() {
         <Relief id="relief" shadowX={1.6} shadowY={2.6} shadowBlur={0.8} />
         <Relief id="relief-lifted" shadowX={3.2} shadowY={5.2} shadowBlur={1.6} />
 
+        {/* Glass casts a lighter, softer shadow than leaves */}
+        <filter id="glass-shadow" x="-10%" y="-10%" width="125%" height="125%">
+          <feGaussianBlur in="SourceAlpha" stdDeviation="0.9" />
+          <feOffset dx="1.4" dy="2.2" result="shadowShape" />
+          <feFlood className="glass-shadow" />
+          <feComposite in2="shadowShape" operator="in" result="shadow" />
+          <feMerge>
+            <feMergeNode in="shadow" />
+            <feMergeNode in="SourceGraphic" />
+          </feMerge>
+        </filter>
+
         {/* Driftwood grain: noise stretched along a twig's length (a twig is drawn lying along +x) */}
         <filter id="wood-grain" x="-10%" y="-40%" width="120%" height="180%" colorInterpolationFilters="sRGB">
           <feTurbulence type="fractalNoise" baseFrequency="0.06 1.3" numOctaves="3" seed="11" result="noise" />
