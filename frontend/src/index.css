@@ -21,7 +21,6 @@
   --glass-rim: rgba(34, 86, 186, 0.62);
   --glass-core: rgba(190, 222, 255, 0.78);
   --glass-glint: #ffffff;
-  --sparkle-edge: rgba(40, 100, 210, 0.55);
   --gold: #a07a2c;
   --gold-ink: #8a6624;
   --error: #9c4334;
@@ -50,7 +49,6 @@
   --glass-rim: rgba(110, 168, 255, 0.7);
   --glass-core: rgba(170, 212, 255, 0.4);
   --glass-glint: #f2f8ff;
-  --sparkle-edge: rgba(150, 200, 255, 0.6);
   --gold: #d6b366;
   --gold-ink: #d6b366;
   --error: #e39a8c;
@@ -241,21 +239,6 @@ button.link:hover:not(:disabled) { color: var(--ink); }
 .glass-cord__core { stroke: var(--glass-core); stroke-width: 1.4; }
 .glass-cord__glint { stroke: var(--glass-glint); stroke-width: 0.45; stroke-dasharray: 1.1 2.9; opacity: 0.95; }
 .glass-shadow { flood-color: rgb(28, 60, 120); flood-opacity: 0.18; }
-.glass-cord .sparkle {
-  fill: var(--glass-glint);
-  stroke: var(--sparkle-edge);
-  stroke-width: 0.3;
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: twinkle 3.6s ease-in-out infinite;
-}
-@keyframes twinkle {
-  0%, 100% { opacity: 0.95; scale: 1; }
-  50% { opacity: 0.45; scale: 0.6; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .glass-cord .sparkle { animation: none; }
-}
 .twig__grain { stroke: var(--bark-grain); stroke-width: 0.35; fill: none; stroke-linecap: round; opacity: 0.8; }
 
 /* Reflections */

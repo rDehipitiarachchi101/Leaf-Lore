@@ -27,14 +27,6 @@ export function armStep(leafCount: number): number {
   return best
 }
 
-/** Indices of the leaves the arm passes through, newest first. */
-export function armLeaves(leafCount: number): number[] {
-  const step = armStep(leafCount)
-  const leaves: number[] = []
-  for (let i = leafCount - 1; i >= 0; i -= step) leaves.push(i)
-  return leaves
-}
-
 /**
  * Points along the arm, from the newest leaf (index leafCount − 1) to the center.
  * u counts steps of F leaves; at whole u the point is exactly leafPosition(newest − u·F, k),
