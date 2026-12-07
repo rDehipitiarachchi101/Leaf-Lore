@@ -1,0 +1,17 @@
+# Caddy's config: what to do with each request that reaches the server.
+# Docs: https://caddyserver.com/docs/caddyfile/patterns (see "Single-page apps")
+#
+# Already set up for you by compose.prod.yml:
+#   {$DOMAIN}      the site's address, from .env. Naming a domain is all Caddy needs to get a certificate.
+#   backend:8080   the Spring Boot container
+#   /srv           the built React files, including index.html
+#
+# TODO:
+# 1. Open a site block for {$DOMAIN}.
+# 2. Requests to /api/* go to the backend. Keep the /api prefix: Spring's routes include it.
+# 3. Everything else serves files from /srv. If no file matches the path, serve /index.html instead.
+#
+# Watch out: an unknown /api path must reach Spring and get its error (a 401), never index.html.
+# Look up `handle`, which makes blocks mutually exclusive.
+#
+# Check it: see "Check the Caddyfile" in README.md

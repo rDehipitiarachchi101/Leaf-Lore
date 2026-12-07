@@ -1,0 +1,67 @@
+# Production: Caddy (HTTPS + frontend) -> Spring Boot -> Postgres, on one server.
+# Only Caddy publishes ports. The backend and database are reachable only from inside this network.
+# Settings come from a .env file next to this one (see .env.example).
+name: leaflore-prod
+
+x-logging: &logging
+  driver: json-file
+  options: { max-size: 10m, max-file: '3' } # so logs can't fill the disk
+
+services:
+  web:
+    image: leaflore-web
+    build: ../frontend
+    restart: unless-stopped
+    depends_on:
+      backend: { condition: service_healthy }
+    ports:
+      - '80:80' # redirects to https, and proves domain ownership for the certificate
+      - '443:443'
+    environment:
+      DOMAIN: ${DOMAIN:?set DOMAIN in .env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data # certificates; keep these across restarts
+      - caddy-config:/config
+    logging: *logging
+
+  backend:
+    image: leaflore-backend
+    build: ../backend
+    restart: unless-stopped
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/leaflore
+      DB_USER: leaflore
+      DB_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
+      SIGNUP_OPEN: ${SIGNUP_OPEN:-false}
+    mem_limit: 900m # leaves room for Postgres on a 2 GB server
+    healthcheck:
+      test: ['CMD', 'curl', '-fsS', 'http://localhost:8080/actuator/health']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 90s
+    logging: *logging
+
+  db:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: leaflore
+      POSTGRES_USER: leaflore
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U leaflore -d leaflore']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    logging: *logging
+
+volumes:
+  caddy-data:
+  caddy-config:
+  db-data:

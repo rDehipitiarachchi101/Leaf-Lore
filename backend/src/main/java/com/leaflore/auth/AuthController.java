@@ -52,9 +52,11 @@ class AuthController {
 
 	private final long demoUserId;
 
+	private final boolean signupOpen;
+
 	AuthController(AppUserRepository users, PasswordEncoder passwordEncoder, AuthenticationManager authenticationManager,
 			SecurityContextRepository securityContextRepository, LoginAttemptLimiter limiter, CurrentUser currentUser,
-			@Value("${leaflore.demo-user-id}") long demoUserId) {
+			@Value("${leaflore.demo-user-id}") long demoUserId, @Value("${leaflore.signup-open}") boolean signupOpen) {
 		this.users = users;
 		this.passwordEncoder = passwordEncoder;
 		this.authenticationManager = authenticationManager;
@@ -62,12 +64,25 @@ class AuthController {
 		this.limiter = limiter;
 		this.currentUser = currentUser;
 		this.demoUserId = demoUserId;
+		this.signupOpen = signupOpen;
+	}
+
+	record AuthOptions(boolean signupOpen) {
+	}
+
+	/** Lets the login page know whether to offer signup. The real gate is the check in signup() below. */
+	@GetMapping("/options")
+	AuthOptions options() {
+		return new AuthOptions(signupOpen);
 	}
 
 	@PostMapping("/signup")
 	@ResponseStatus(HttpStatus.CREATED)
 	@Transactional
 	MeView signup(@Valid @RequestBody SignupRequest request, HttpServletRequest http, HttpServletResponse response) {
+		if (!signupOpen) {
+			throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Accounts are coming soon");
+		}
 		String email = Emails.normalize(request.email());
 		if (users.existsByEmail(email)) {
 			throw new ResponseStatusException(HttpStatus.CONFLICT, "An account with that email already exists");

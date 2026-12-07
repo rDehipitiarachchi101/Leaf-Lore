@@ -1,5 +1,5 @@
-import { useState, type FormEvent } from 'react'
-import { login, signup, tryDemo, type Me } from './api'
+import { useEffect, useState, type FormEvent } from 'react'
+import { getAuthOptions, login, signup, tryDemo, type Me } from './api'
 import { FoilText } from './FoilText'
 import { ThemePicker } from './ThemePicker'
 
@@ -13,6 +13,13 @@ export function LoginPage({ onLoggedIn }: { onLoggedIn: (me: Me) => void }) {
   const [goal, setGoal] = useState('20')
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const [signupOpen, setSignupOpen] = useState<boolean | null>(null) // null until the server answers
+
+  useEffect(() => {
+    getAuthOptions()
+      .then((options) => setSignupOpen(options.signupOpen))
+      .catch(() => {}) // can't tell: just offer login and the demo
+  }, [])
 
   async function run(action: () => Promise<Me>) {
     setBusy(true)
@@ -45,9 +52,11 @@ export function LoginPage({ onLoggedIn }: { onLoggedIn: (me: Me) => void }) {
           <button type="button" role="tab" aria-selected={mode === 'login'} className={mode === 'login' ? 'tab tab--active' : 'tab'} onClick={() => { setMode('login'); setError(null) }}>
             Log in
           </button>
-          <button type="button" role="tab" aria-selected={mode === 'signup'} className={mode === 'signup' ? 'tab tab--active' : 'tab'} onClick={() => { setMode('signup'); setError(null) }}>
-            Sign up
-          </button>
+          {signupOpen && (
+            <button type="button" role="tab" aria-selected={mode === 'signup'} className={mode === 'signup' ? 'tab tab--active' : 'tab'} onClick={() => { setMode('signup'); setError(null) }}>
+              Sign up
+            </button>
+          )}
         </div>
 
         <form className="login__fields" onSubmit={handleSubmit}>
@@ -87,6 +96,7 @@ export function LoginPage({ onLoggedIn }: { onLoggedIn: (me: Me) => void }) {
         </form>
       </div>
 
+      {signupOpen === false && <p className="muted">Accounts are coming soon.</p>}
       <button className="link" onClick={() => run(tryDemo)} disabled={busy}>Or wander the demo garden →</button>
       <ThemePicker />
     </main>
