@@ -83,6 +83,11 @@ class AuthApiTests {
 	}
 
 	@Test
+	void optionsSaySignupIsOpenByDefault() throws Exception {
+		mvc.perform(get("/api/auth/options")).andExpect(status().isOk()).andExpect(jsonPath("$.signupOpen").value(true));
+	}
+
+	@Test
 	void emailIsCaseInsensitive() throws Exception {
 		String email = freshEmail();
 		signup(email);
