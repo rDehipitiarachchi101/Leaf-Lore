@@ -2,7 +2,10 @@
 
 A reading tracker that grows a leaf every time you read. Hit your page goal and you get a full green leaf. Read less and it comes out smaller and paler.
 
-![Reading log with a cluster of leaves](docs/screenshot.webp)
+<p>
+  <img src="docs/screenshot.webp" alt="Reading log with a cluster of leaves" height="360">
+  <img src="docs/phone.webp" alt="Leaf & Lore on a phone with saved reflections" height="360">
+</p>
 
 Still a work in progress and not online yet. Logging sessions, accounts and the demo work. Next up is deploying it, then letting people add their own books.
 
