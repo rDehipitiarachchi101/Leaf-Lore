@@ -68,6 +68,9 @@ jobs:
       - name: Lint
         run: npm run lint
 
+      - name: Unit tests
+        run: npm test
+
       # tsc -b type-checks first, so type errors fail CI; then vite builds the production bundle
       - name: Type-check and build
         run: npm run build
