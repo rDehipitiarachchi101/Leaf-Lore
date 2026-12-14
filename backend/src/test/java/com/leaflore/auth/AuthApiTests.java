@@ -208,6 +208,18 @@ class AuthApiTests {
 	}
 
 	@Test
+	void demoCanLogOut() throws Exception {
+		MvcResult result = mvc.perform(post("/api/auth/demo").with(csrf())).andExpect(status().isOk()).andReturn();
+		Cookie session = sessionCookie(result);
+		mvc.perform(get("/api/me/current-read").cookie(session)).andExpect(status().isOk());
+
+		// The demo is read-only, but logging out is not a write to its garden and must keep working
+		mvc.perform(post("/api/auth/logout").cookie(session).with(csrf())).andExpect(status().isNoContent());
+
+		mvc.perform(get("/api/auth/me").cookie(session)).andExpect(status().isUnauthorized());
+	}
+
+	@Test
 	void demoAccountCannotBeEnteredWithAPassword() throws Exception {
 		assertThat(login("demo@example.com", TEST_PASSWORD).getResponse().getStatus()).isEqualTo(401);
 	}
