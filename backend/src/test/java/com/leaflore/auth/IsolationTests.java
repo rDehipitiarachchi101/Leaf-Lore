@@ -11,12 +11,14 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.springframework.transaction.annotation.Transactional;
 
 import static com.leaflore.TestAuth.demoReader;
 import static com.leaflore.TestAuth.signUpNewReader;
+import static com.leaflore.TestAuth.signUpReaderWithCurrentRead;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.not;
@@ -44,22 +46,26 @@ class IsolationTests {
 
 	private static final String ASIN = "B0DEMO0001";
 
-	private static final String SECRET = "A reflection only the demo reader should ever see";
+	private static final String SECRET = "A reflection only its owner should ever see";
 
 	@Autowired
 	MockMvc mvc;
+
+	@Autowired
+	JdbcTemplate jdbc;
 
 	private static String today() {
 		return LocalDate.now(ZoneOffset.UTC).toString();
 	}
 
 	@Test
-	void anotherReaderCannotSeeTheDemoReadersSessions() throws Exception {
-		RequestPostProcessor demo = demoReader();
+	void anotherReaderCannotSeeYourSessions() throws Exception {
+		// The owner is reading the same book as the demo reader: same book, different readers.
+		RequestPostProcessor owner = signUpReaderWithCurrentRead(mvc, jdbc, "owner@example.com");
 		RequestPostProcessor stranger = signUpNewReader(mvc, "stranger@example.com");
 
-		// 1. The demo reader logs a sitting with a private reflection.
-		mvc.perform(post("/api/me/current-read/sessions").with(demo).with(csrf()).contentType(MediaType.APPLICATION_JSON).content("""
+		// 1. The owner logs a sitting with a private reflection.
+		mvc.perform(post("/api/me/current-read/sessions").with(owner).with(csrf()).contentType(MediaType.APPLICATION_JSON).content("""
 				{"pagesRead": 12, "localDate": "%s", "pulledForward": "%s", "dragged": "Nothing"}
 				""".formatted(today(), SECRET)))
 			.andExpect(status().isCreated());
@@ -74,26 +80,30 @@ class IsolationTests {
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$", hasSize(0)));
 
-		// 2b. The /me endpoints answer about the stranger, never the demo reader.
+		// 2b. The /me endpoints answer about the stranger, never the owner.
 		mvc.perform(get("/api/me/current-read").with(stranger)).andExpect(status().isNotFound());
 		mvc.perform(get("/api/me/goal").with(stranger))
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.dailyPageGoal").value(15));
 
-		// 2c. Logging a sitting can't land on the demo reader's book: the stranger has no current read.
+		// 2c. Logging a sitting can't land on the owner's book: the stranger has no current read.
 		mvc.perform(post("/api/me/current-read/sessions").with(stranger).with(csrf()).contentType(MediaType.APPLICATION_JSON).content("""
 				{"pagesRead": 99, "localDate": "%s", "pulledForward": "intruder", "dragged": "intruder"}
 				""".formatted(today())))
 			.andExpect(status().isConflict());
 
-		// 3. The demo reader's data is exactly as they left it.
-		mvc.perform(get("/api/books/sessions").with(demo).param("isbn", ISBN))
+		// 2d. The demo reader has its own copy of the same book, and still never sees the owner's sitting.
+		mvc.perform(get("/api/books/sessions").with(demoReader()).param("isbn", ISBN))
+			.andExpect(status().isOk())
+			.andExpect(content().string(not(containsString(SECRET))));
+
+		// 3. The owner's data is exactly as they left it.
+		mvc.perform(get("/api/books/sessions").with(owner).param("isbn", ISBN))
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$", hasSize(1)))
 			.andExpect(jsonPath("$[0].pagesRead").value(12))
 			.andExpect(jsonPath("$[0].pulledForward").value(SECRET))
 			.andExpect(content().string(not(containsString("intruder"))));
-		mvc.perform(get("/api/me/goal").with(demo)).andExpect(jsonPath("$.dailyPageGoal").value(20));
 	}
 
 	@Test
