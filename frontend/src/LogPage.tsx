@@ -107,22 +107,30 @@ export function LogPage({ me, onLogout }: { me: Me; onLogout: () => void }) {
       <div className="garden">
         <section className="card">
           <h2>Today's leaf</h2>
-          <form className="log" onSubmit={handleSubmit}>
-            <label>
-              Pages read this sitting
-              <input type="number" min={1} max={2000} required value={pagesRead} onChange={(e) => setPagesRead(e.target.value)} />
-            </label>
-            <label>
-              What pulled you forward?
-              <textarea required maxLength={2000} rows={2} value={pulledForward} onChange={(e) => setPulledForward(e.target.value)} />
-            </label>
-            <label>
-              What dragged?
-              <textarea required maxLength={2000} rows={2} value={dragged} onChange={(e) => setDragged(e.target.value)} />
-            </label>
-            <button className="primary" type="submit" disabled={saving}>{saving ? 'Growing…' : 'Grow a leaf'}</button>
-            {saveError && <p role="alert" className="error">{saveError}</p>}
-          </form>
+          {/* The demo is shared and the server refuses its writes, so don't offer a form that can't save */}
+          {me.demo ? (
+            <div className="log">
+              <p className="muted">This is a shared demo garden, so it's look-only. Sign up to grow a garden of your own.</p>
+              <button className="link" onClick={onLogout}>Log out and make your own garden</button>
+            </div>
+          ) : (
+            <form className="log" onSubmit={handleSubmit}>
+              <label>
+                Pages read this sitting
+                <input type="number" min={1} max={2000} required value={pagesRead} onChange={(e) => setPagesRead(e.target.value)} />
+              </label>
+              <label>
+                What pulled you forward?
+                <textarea required maxLength={2000} rows={2} value={pulledForward} onChange={(e) => setPulledForward(e.target.value)} />
+              </label>
+              <label>
+                What dragged?
+                <textarea required maxLength={2000} rows={2} value={dragged} onChange={(e) => setDragged(e.target.value)} />
+              </label>
+              <button className="primary" type="submit" disabled={saving}>{saving ? 'Growing…' : 'Grow a leaf'}</button>
+              {saveError && <p role="alert" className="error">{saveError}</p>}
+            </form>
+          )}
         </section>
 
         <section className="card">

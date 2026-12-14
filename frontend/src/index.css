@@ -224,6 +224,7 @@ button.link:hover:not(:disabled) { color: var(--ink); }
   .garden { grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); align-items: start; }
 }
 .log { display: grid; gap: 18px; margin-top: 12px; }
+.log .link { justify-self: start; }
 
 /* Cluster */
 .cluster { display: block; width: 100%; max-height: 360px; margin: 4px 0 8px; overflow: visible; }
