@@ -30,6 +30,8 @@ class SecurityConfig {
 			.csrf(csrf -> csrf.spa())
 			// An API answers 401 instead of redirecting to a login page
 			.exceptionHandling(e -> e.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
+			// Nothing is replayed after login, and saving the request would store a session for every logged-out visitor
+			.requestCache(AbstractHttpConfigurer::disable)
 			.formLogin(AbstractHttpConfigurer::disable)
 			.httpBasic(AbstractHttpConfigurer::disable)
 			.logout(logout -> logout
