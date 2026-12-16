@@ -50,12 +50,19 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_DB: leaflore
-      POSTGRES_USER: leaflore
-      POSTGRES_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
+      POSTGRES_PASSWORD: ${DB_ADMIN_PASSWORD:?set DB_ADMIN_PASSWORD in .env} # the postgres superuser
+      DB_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env} # read by init-db.sql
     volumes:
       - db-data:/var/lib/postgresql/data
+      - type: bind
+        source: ./init-db.sql
+        target: /docker-entrypoint-initdb.d/init-db.sql
+        read_only: true
+        bind: { create_host_path: false } # a missing file is an error, not an empty folder
     healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -U leaflore -d leaflore']
+      # Logs in as the app's role, because pg_isready passes even if that role was never created.
+      # Uses TCP, because the image's temporary setup server doesn't listen on it.
+      test: ['CMD', 'psql', '-h', '127.0.0.1', '-U', 'leaflore', '-d', 'leaflore', '-qtAc', 'SELECT 1']
       interval: 5s
       timeout: 5s
       retries: 10
