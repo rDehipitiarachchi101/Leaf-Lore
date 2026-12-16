@@ -1,5 +1,7 @@
 package com.leaflore.auth;
 
+import java.time.Duration;
+
 import com.leaflore.auth.AuthRequests.LoginRequest;
 import com.leaflore.auth.AuthRequests.MeView;
 import com.leaflore.auth.AuthRequests.SignupRequest;
@@ -8,6 +10,7 @@ import com.leaflore.user.AppUserRepository;
 import com.leaflore.user.CurrentUser;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
 
 import org.springframework.beans.factory.annotation.Value;
@@ -37,6 +40,9 @@ class AuthController {
 
 	/** Same message for an unknown email and a wrong password, so login can't be used to probe for accounts. */
 	private static final String BAD_LOGIN = "Email or password is incorrect";
+
+	/** Anyone can start a demo session, so an idle one is dropped long before the normal 14 days. */
+	private static final Duration DEMO_SESSION_TIMEOUT = Duration.ofHours(2);
 
 	private final AppUserRepository users;
 
@@ -106,6 +112,7 @@ class AuthController {
 		AppUser demoUser = users.findById(demoUserId)
 			.orElseThrow(() -> new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Demo account is missing"));
 		startSession(AppUserDetails.from(demoUser), http, response);
+		http.getSession().setMaxInactiveInterval((int) DEMO_SESSION_TIMEOUT.toSeconds());
 		return toView(demoUser);
 	}
 
@@ -126,9 +133,11 @@ class AuthController {
 
 	private void startSession(AppUserDetails principal, HttpServletRequest http, HttpServletResponse response) {
 		principal.eraseCredentials();
-		// New session id on login, so a session id planted before login (session fixation) is useless
-		if (http.getSession(false) != null) {
-			http.changeSessionId();
+		// Start from a new session, so an id planted before login (session fixation) is useless
+		// and a login after the demo doesn't keep the demo's short timeout
+		HttpSession old = http.getSession(false);
+		if (old != null) {
+			old.invalidate();
 		}
 		SecurityContext context = SecurityContextHolder.createEmptyContext();
 		context.setAuthentication(UsernamePasswordAuthenticationToken.authenticated(principal, null, principal.getAuthorities()));
