@@ -7,7 +7,7 @@ services:
       POSTGRES_USER: leaflore
       POSTGRES_PASSWORD: leaflore
     ports:
-      - "5433:5432"
+      - "127.0.0.1:5433:5432" # this Mac only: the password is public
     volumes:
       - leaflore-db:/var/lib/postgresql/data
 
