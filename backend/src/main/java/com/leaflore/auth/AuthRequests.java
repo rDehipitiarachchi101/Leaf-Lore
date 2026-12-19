@@ -19,7 +19,11 @@ final class AuthRequests {
 			@NotNull @Positive @Max(1000) Integer dailyPageGoal) {
 	}
 
-	record LoginRequest(@NotBlank String email, @NotBlank String password) {
+	/**
+	 * Same length limits as signup, so no real account is shut out. Validation runs before the email
+	 * becomes a login-limiter key, so one request can't store a huge key.
+	 */
+	record LoginRequest(@NotBlank @Size(max = 254) String email, @NotBlank @Size(max = 128) String password) {
 	}
 
 	record MeView(long id, String displayName, String email, int dailyPageGoal, boolean demo) {
