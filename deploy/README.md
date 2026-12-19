@@ -95,6 +95,12 @@ repeat the `up` command:
 
 ## Backups
 
+**Server**, once: check that cron will find the tools. Both paths must sit in a folder on the `PATH`
+line at the top of `backup.sh` (`/usr/local/bin`, `/usr/bin`, `/snap/bin` and so on); if one doesn't,
+add that folder there.
+
+    command -v docker aws
+
 **Server**: run one by hand, then schedule it with `crontab -e`:
 
     ~/leaflore/backup.sh

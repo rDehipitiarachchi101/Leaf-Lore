@@ -3,8 +3,9 @@
 # AWS access comes from the server's IAM role, so no keys are stored here.
 # Every run ends with one line: "<UTC time> OK ..." or "<UTC time> BACKUP FAILED ...".
 
-# Cron runs with a short PATH that misses /usr/local/bin, where the AWS CLI is installed
-export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+# Cron runs with a short PATH. List every place Docker and the AWS CLI may be installed:
+# /usr/local/bin for the official AWS installer, /snap/bin for Ubuntu snaps.
+export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/snap/bin
 set -euo pipefail
 cd "$(dirname "$0")"
 
