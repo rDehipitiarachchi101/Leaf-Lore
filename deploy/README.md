@@ -123,11 +123,11 @@ The morning after the first scheduled run, check that it really worked:
 - **Server**: `tail -3 ~/leaflore/backup.log` ends with an `OK` line.
 
 Practise the restore below once on a throwaway local stack before launch, so the first real one isn't
-the first one.
+the first one. `BACKUP_LOCAL_DIR=/some/folder ./backup.sh` makes a dump there instead of uploading it.
 
 Backups leave out login sessions, so a restore logs everyone out. Dumps made before this rule was added
-still contain logins that work for up to 14 days: treat them as secrets until the bucket's 30-day rule
-deletes them.
+still contain logins. Each stays valid for as long as its owner keeps using the site (the 14 days restart
+with every use), so treat those dumps as secrets until the bucket's 30-day rule deletes them.
 
 ## Restore
 
@@ -159,13 +159,15 @@ first, and the live one is swapped out only once that worked, so a failed restor
 
 4. Swap the databases. The old one stays as `leaflore_old` in case you need to go back.
 
-        docker compose -f compose.prod.yml exec db psql -U postgres -v ON_ERROR_STOP=1 \
-          -c "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = 'leaflore' AND pid <> pg_backend_pid()" \
-          -c 'ALTER DATABASE leaflore RENAME TO leaflore_old' \
-          -c 'ALTER DATABASE leaflore_restore RENAME TO leaflore'
+        docker compose -f compose.prod.yml exec db psql -U postgres -v ON_ERROR_STOP=1 -c "
+          SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = 'leaflore' AND pid <> pg_backend_pid();
+          ALTER DATABASE leaflore RENAME TO leaflore_old;
+          ALTER DATABASE leaflore_restore RENAME TO leaflore"
 
-   If it says the database "is being accessed by other users" (the health check connects every few
-   seconds), run it again.
+   The three statements run as one transaction, so the swap happens completely or not at all. If it
+   says the database "is being accessed by other users" (the health check connects every few seconds),
+   run it again. If it says `leaflore_old` already exists, an earlier restore was never finished: drop
+   it with the command in step 6 first.
 
 5. Start the backend and check it. For an older dump, Flyway brings the schema up to date as it starts.
 
@@ -178,7 +180,11 @@ first, and the live one is swapped out only once that worked, so a failed restor
 
         docker compose -f compose.prod.yml exec db psql -U postgres -c 'DROP DATABASE leaflore_old WITH (FORCE)'
 
-   To go back instead, before that drop: stop the backend and run step 4 with `leaflore` renamed away
-   and `leaflore_old` renamed back to `leaflore`.
+   To go back instead, before that drop: stop the backend, run this, then start the backend.
+
+        docker compose -f compose.prod.yml exec db psql -U postgres -v ON_ERROR_STOP=1 -c "
+          SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = 'leaflore' AND pid <> pg_backend_pid();
+          ALTER DATABASE leaflore RENAME TO leaflore_failed;
+          ALTER DATABASE leaflore_old RENAME TO leaflore"
 
 The restore runs as `leaflore`, so the app still owns its tables afterwards.

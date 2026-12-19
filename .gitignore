@@ -3,6 +3,9 @@
 .env.*
 !.env.example
 
+# Written by deploy/backup.sh after each good run
+deploy/LAST_BACKUP_OK
+
 # Backend build output
 backend/target/
 

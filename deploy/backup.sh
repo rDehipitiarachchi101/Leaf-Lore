@@ -7,13 +7,14 @@
 # /usr/local/bin for the official AWS installer, /snap/bin for Ubuntu snaps.
 export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/snap/bin
 set -euo pipefail
-cd "$(dirname "$0")"
 
-umask 077 # the dump holds private reflections
 dump=""
 # On any failure, print a dated line that stands out in backup.log; the exit code stays non-zero
 trap 'status=$?; rm -f "$dump"; if [ "$status" -ne 0 ]; then
 	echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) BACKUP FAILED (exit $status)" >&2; fi' EXIT
+cd "$(dirname "$0")"
+
+umask 077 # the dump holds private reflections
 dump=$(mktemp)
 
 # Session rows are working logins, including ones people have logged out of, so leave their data out.
