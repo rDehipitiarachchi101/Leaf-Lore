@@ -1,5 +1,5 @@
 import react from '@vitejs/plugin-react'
-import { defineConfig } from 'vite'
+import { defineConfig } from 'vitest/config'
 
 // https://vite.dev/config/
 export default defineConfig({
@@ -7,5 +7,12 @@ export default defineConfig({
   server: {
     // Send /api calls to Spring Boot so the browser sees one origin (no CORS setup needed in dev)
     proxy: { '/api': 'http://localhost:8080' },
+  },
+  test: {
+    // Plain Node by default; files that need a DOM opt in with a @vitest-environment jsdom comment.
+    // Undo spies and stubbed globals after every test so one test can't leak into the next.
+    environment: 'node',
+    restoreMocks: true,
+    unstubGlobals: true,
   },
 })
