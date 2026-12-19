@@ -53,7 +53,8 @@ The whole stack, at https://localhost (your browser will warn about the local ce
 ## Database roles
 
 - `leaflore` is a normal role that owns the app's database. The app, migrations, backups and restores use it.
-- `postgres` is the superuser, for admin work only:
+- `postgres` is the superuser, for admin work only, such as creating, renaming and dropping databases
+  during a restore (`leaflore` can't create databases):
 
         docker compose -f compose.prod.yml exec db psql -U postgres
 
@@ -99,10 +100,79 @@ repeat the `up` command:
     ~/leaflore/backup.sh
     0 8 * * * $HOME/leaflore/backup.sh >> $HOME/leaflore/backup.log 2>&1
 
-To restore, download a dump from S3 on your Mac, `scp` it to the server, then (this **replaces** the live data):
+Each run ends with one dated line, `OK backed up to ...` or `BACKUP FAILED (exit N)`, and a failed run
+exits non-zero. A successful run also writes the time to `~/leaflore/LAST_BACKUP_OK`.
 
-    docker compose -f compose.prod.yml stop backend
-    docker compose -f compose.prod.yml exec -T db pg_restore -U leaflore -d leaflore --clean --if-exists < FILE.dump
-    docker compose -f compose.prod.yml start backend
+**Server**, once: so a failed or skipped backup shows up when you log in, add this line to `~/.profile`.
+It warns if no backup has succeeded in the last 26 hours:
+
+    [ -n "$(find ~/leaflore/LAST_BACKUP_OK -mmin -1560 2>/dev/null)" ] || echo "WARNING: no successful Leaf & Lore backup in 26 hours, see ~/leaflore/backup.log"
+
+The morning after the first scheduled run, check that it really worked:
+
+- **Mac**: list the bucket (the server can only upload, not list) and look for a new dump with today's date.
+
+        aws s3 ls s3://BUCKET/
+
+- **Server**: `tail -3 ~/leaflore/backup.log` ends with an `OK` line.
+
+Practise the restore below once on a throwaway local stack before launch, so the first real one isn't
+the first one.
+
+Backups leave out login sessions, so a restore logs everyone out. Dumps made before this rule was added
+still contain logins that work for up to 14 days: treat them as secrets until the bucket's 30-day rule
+deletes them.
+
+## Restore
+
+This replaces the live data with a dump. Any dump works, old or new. The dump goes into a fresh database
+first, and the live one is swapped out only once that worked, so a failed restore changes nothing.
+
+1. **Mac**: download the dump from S3 and copy it over.
+
+        scp FILE.dump ubuntu@SERVER:leaflore/
+        ssh ubuntu@SERVER chmod 600 leaflore/FILE.dump
+
+2. **Server**: stop the backend, and make an empty database to restore into.
+
+        cd ~/leaflore
+        docker compose -f compose.prod.yml stop backend
+        docker compose -f compose.prod.yml exec db psql -U postgres -v ON_ERROR_STOP=1 \
+          -c 'DROP DATABASE IF EXISTS leaflore_restore' -c 'CREATE DATABASE leaflore_restore OWNER leaflore'
+
+3. Restore into it as one transaction, then empty the session tables (older dumps still hold logins).
+
+        docker compose -f compose.prod.yml exec -T db pg_restore -U leaflore -d leaflore_restore \
+            --single-transaction --exit-on-error < FILE.dump &&
+          docker compose -f compose.prod.yml exec db psql -U leaflore -d leaflore_restore -v ON_ERROR_STOP=1 \
+            -c 'TRUNCATE spring_session, spring_session_attributes' &&
+          echo RESTORED
+
+   No `RESTORED` at the end means it failed, and the live database was never touched. Read the error,
+   drop `leaflore_restore` as in step 2, and `start backend` again.
+
+4. Swap the databases. The old one stays as `leaflore_old` in case you need to go back.
+
+        docker compose -f compose.prod.yml exec db psql -U postgres -v ON_ERROR_STOP=1 \
+          -c "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = 'leaflore' AND pid <> pg_backend_pid()" \
+          -c 'ALTER DATABASE leaflore RENAME TO leaflore_old' \
+          -c 'ALTER DATABASE leaflore_restore RENAME TO leaflore'
+
+   If it says the database "is being accessed by other users" (the health check connects every few
+   seconds), run it again.
+
+5. Start the backend and check it. For an older dump, Flyway brings the schema up to date as it starts.
+
+        docker compose -f compose.prod.yml start backend
+        docker compose -f compose.prod.yml ps
+        docker compose -f compose.prod.yml logs --tail 50 backend
+
+6. Once the site looks right, drop the old database and delete both copies of the dump, since each
+   holds private reflections: `rm FILE.dump` here, and the downloaded file on your Mac.
+
+        docker compose -f compose.prod.yml exec db psql -U postgres -c 'DROP DATABASE leaflore_old WITH (FORCE)'
+
+   To go back instead, before that drop: stop the backend and run step 4 with `leaflore` renamed away
+   and `leaflore_old` renamed back to `leaflore`.
 
 The restore runs as `leaflore`, so the app still owns its tables afterwards.
