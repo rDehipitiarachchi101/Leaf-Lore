@@ -1,5 +1,6 @@
 package com.leaflore.auth;
 
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 
 import com.leaflore.auth.AuthRequests.LoginRequest;
@@ -39,6 +40,12 @@ class AuthController {
 
 	/** Same message for an unknown email and a wrong password, so login can't be used to probe for accounts. */
 	private static final String BAD_LOGIN = "Email or password is incorrect";
+
+	/**
+	 * Bcrypt reads at most 72 bytes, and Spring refuses longer passwords with an exception. Counted in UTF-8
+	 * bytes, not characters: accented letters take 2 bytes and most emoji take 4.
+	 */
+	static final int MAX_PASSWORD_BYTES = 72;
 
 	/** Anyone can start a demo session, so an idle one is dropped long before the normal 14 days. */
 	private static final Duration DEMO_SESSION_TIMEOUT = Duration.ofHours(2);
@@ -92,6 +99,10 @@ class AuthController {
 	MeView signup(@Valid @RequestBody SignupRequest request, HttpServletRequest http, HttpServletResponse response) {
 		if (!signupOpen) {
 			throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Accounts are coming soon");
+		}
+		if (request.password().getBytes(StandardCharsets.UTF_8).length > MAX_PASSWORD_BYTES) {
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Password is too long: at most " + MAX_PASSWORD_BYTES
+					+ " bytes. Accented letters and emoji count as 2 to 4 bytes each.");
 		}
 		String email = Emails.normalize(request.email());
 		if (users.existsByEmail(email)) {

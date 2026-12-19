@@ -9,6 +9,9 @@ deploy/LAST_BACKUP_OK
 # Backend build output
 backend/target/
 
+# Output of scripts/check.sh
+.check-logs/
+
 # Frontend
 frontend/node_modules/
 frontend/dist/
