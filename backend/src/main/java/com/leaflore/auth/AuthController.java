@@ -1,5 +1,7 @@
 package com.leaflore.auth;
 
+import java.time.Duration;
+
 import com.leaflore.auth.AuthRequests.LoginRequest;
 import com.leaflore.auth.AuthRequests.MeView;
 import com.leaflore.auth.AuthRequests.SignupRequest;
@@ -38,6 +40,9 @@ class AuthController {
 	/** Same message for an unknown email and a wrong password, so login can't be used to probe for accounts. */
 	private static final String BAD_LOGIN = "Email or password is incorrect";
 
+	/** Anyone can start a demo session, so an idle one is dropped long before the normal 14 days. */
+	private static final Duration DEMO_SESSION_TIMEOUT = Duration.ofHours(2);
+
 	private final AppUserRepository users;
 
 	private final PasswordEncoder passwordEncoder;
@@ -54,9 +59,13 @@ class AuthController {
 
 	private final boolean signupOpen;
 
+	private final Duration sessionTimeout;
+
 	AuthController(AppUserRepository users, PasswordEncoder passwordEncoder, AuthenticationManager authenticationManager,
 			SecurityContextRepository securityContextRepository, LoginAttemptLimiter limiter, CurrentUser currentUser,
-			@Value("${leaflore.demo-user-id}") long demoUserId, @Value("${leaflore.signup-open}") boolean signupOpen) {
+			@Value("${leaflore.demo-user-id}") long demoUserId,
+			@Value("${leaflore.signup-open}") boolean signupOpen,
+			@Value("${spring.session.timeout}") Duration sessionTimeout) {
 		this.users = users;
 		this.passwordEncoder = passwordEncoder;
 		this.authenticationManager = authenticationManager;
@@ -65,6 +74,7 @@ class AuthController {
 		this.currentUser = currentUser;
 		this.demoUserId = demoUserId;
 		this.signupOpen = signupOpen;
+		this.sessionTimeout = sessionTimeout;
 	}
 
 	record AuthOptions(boolean signupOpen) {
@@ -89,7 +99,7 @@ class AuthController {
 		}
 		AppUser user = users.save(new AppUser(request.displayName().strip(), email,
 				passwordEncoder.encode(request.password()), request.dailyPageGoal()));
-		startSession(AppUserDetails.from(user), http, response);
+		startSession(AppUserDetails.from(user), sessionTimeout, http, response);
 		return toView(user);
 	}
 
@@ -111,7 +121,7 @@ class AuthController {
 		}
 		limiter.reset(limitKey);
 		AppUserDetails principal = (AppUserDetails) authentication.getPrincipal();
-		startSession(principal, http, response);
+		startSession(principal, sessionTimeout, http, response);
 		return toView(users.findById(principal.getId()).orElseThrow());
 	}
 
@@ -120,7 +130,7 @@ class AuthController {
 	MeView demo(HttpServletRequest http, HttpServletResponse response) {
 		AppUser demoUser = users.findById(demoUserId)
 			.orElseThrow(() -> new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Demo account is missing"));
-		startSession(AppUserDetails.from(demoUser), http, response);
+		startSession(AppUserDetails.from(demoUser), DEMO_SESSION_TIMEOUT, http, response);
 		return toView(demoUser);
 	}
 
@@ -139,7 +149,8 @@ class AuthController {
 		token.getToken(); // reading the deferred token makes Spring write the cookie
 	}
 
-	private void startSession(AppUserDetails principal, HttpServletRequest http, HttpServletResponse response) {
+	private void startSession(AppUserDetails principal, Duration timeout, HttpServletRequest http,
+			HttpServletResponse response) {
 		principal.eraseCredentials();
 		// New session id on login, so a session id planted before login (session fixation) is useless
 		if (http.getSession(false) != null) {
@@ -149,6 +160,8 @@ class AuthController {
 		context.setAuthentication(UsernamePasswordAuthenticationToken.authenticated(principal, null, principal.getAuthorities()));
 		SecurityContextHolder.setContext(context);
 		securityContextRepository.saveContext(context, http, response);
+		// Set on every login, because one after the demo keeps the same session and its short timeout
+		http.getSession().setMaxInactiveInterval((int) timeout.toSeconds());
 	}
 
 	private MeView toView(AppUser user) {

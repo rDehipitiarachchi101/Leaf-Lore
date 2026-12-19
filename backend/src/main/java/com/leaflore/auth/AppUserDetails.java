@@ -16,6 +16,9 @@ import org.springframework.security.core.userdetails.UserDetails;
  */
 public class AppUserDetails implements UserDetails, CredentialsContainer {
 
+	/** Fixed, so a new build can still read logins that an older build saved in Postgres. */
+	private static final long serialVersionUID = 1L;
+
 	private final long id;
 
 	private final String email;
