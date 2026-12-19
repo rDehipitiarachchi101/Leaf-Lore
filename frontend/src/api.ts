@@ -95,6 +95,7 @@ const postJson = <T>(url: string, body?: unknown) =>
   })
 
 // Auth
+export const getAuthOptions = () => request<{ signupOpen: boolean }>('/api/auth/options')
 export const getMe = () => request<Me>('/api/auth/me')
 export const login = (email: string, password: string) => postJson<Me>('/api/auth/login', { email, password })
 export const signup = (input: { displayName: string; email: string; password: string; dailyPageGoal: number }) =>
