@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # One command for every check a change must pass before it counts as done.
 #
-#   scripts/check.sh               quick mode (aim: under 2 minutes): secrets, migrations, frontend lint,
+#   scripts/check.sh               quick mode (aim: under 2 minutes): secrets, banned words, migrations, frontend lint,
 #                                  types and tests, and a backend smoke test that compiles everything and
 #                                  runs every migration on a fresh Postgres (Testcontainers)
 #   scripts/check.sh --full        the same, but with the whole backend test suite (what CI runs)
@@ -139,6 +139,17 @@ PY
   else
     result 1 secrets FAIL $(( $(now) - t0 )) "$(sort -u "$hits")"
   fi
+}
+
+# ---------- 8. banned words (scripts/banned-words.sh, word list in .git/info/banned-words) ----------
+check_words() {
+  local t0 out code; t0=$(now)
+  out=$(scripts/banned-words.sh --worktree "$MB" 2>&1); code=$?
+  case "$code" in
+    0) result 8 words PASS $(( $(now) - t0 )) "no banned words in commit messages, changes, file names or the branch name" ;;
+    1) result 8 words FAIL $(( $(now) - t0 )) "$out" ;;
+    *) result 8 words BLOCKED $(( $(now) - t0 )) "$out" ;;
+  esac
 }
 
 # ---------- 2. migrations ----------
@@ -294,6 +305,7 @@ echo "check.sh $MODE   base $BASE ($(git rev-parse --short "$MB"))   $(grep -c .
 START=$(now)
 check_backend & BACKEND_PID=$!
 check_secrets
+check_words
 check_migrations
 check_scope
 check_lint

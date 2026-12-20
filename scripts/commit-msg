@@ -1,0 +1,16 @@
+#!/bin/sh
+# Git commit-msg hook: refuse a commit whose message, staged changes, file names or branch name contain a word
+# from the private list (see scripts/banned-words.sh). Install once per clone (worktrees share it):
+#   cp scripts/commit-msg .git/hooks/commit-msg && chmod +x .git/hooks/commit-msg
+
+root=$(git rev-parse --show-toplevel) || exit 1
+script="$root/scripts/banned-words.sh"
+[ -x "$script" ] || { echo "commit-msg: $script is missing, so the word check can't run" >&2; exit 1; }
+
+status=0
+"$script" --message "$1" || status=$?
+"$script" --staged || { s=$?; [ "$s" -gt "$status" ] && status=$s; }
+if [ "$status" -ne 0 ]; then
+  echo "commit-msg: commit refused. Fix the places listed above, then commit again." >&2
+  exit 1
+fi
