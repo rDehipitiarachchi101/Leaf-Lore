@@ -140,6 +140,16 @@ describe('logging in', () => {
     await click(button(page, 'Log in'))
     expect(server.sent('POST /api/auth/login')).toHaveLength(0)
 
+    // Each field is required on its own: one filled in is still not enough
+    await fill(byLabel(page, 'Email'), 'ada@example.com')
+    await click(button(page, 'Log in'))
+    expect(server.sent('POST /api/auth/login')).toHaveLength(0)
+
+    await fill(byLabel(page, 'Email'), '')
+    await fill(byLabel(page, 'Password'), 'correct horse')
+    await click(button(page, 'Log in'))
+    expect(server.sent('POST /api/auth/login')).toHaveLength(0)
+
     await fill(byLabel(page, 'Email'), 'not-an-email')
     await fill(byLabel(page, 'Password'), 'correct horse')
     await click(button(page, 'Log in'))
@@ -182,8 +192,13 @@ describe('signing up', () => {
   it('shows the extra fields and the 12 character rule', async () => {
     const { page } = await openSignup()
 
-    expect(byLabel(page, 'Name')).toBeTruthy()
-    expect((byLabel(page, 'Daily goal (pages)') as HTMLInputElement).value).toBe('20')
+    expect(byLabel(page, 'Name').required).toBe(true)
+    expect(byLabel(page, 'Name').maxLength).toBe(60)
+    const goal = byLabel(page, 'Daily goal (pages)') as HTMLInputElement
+    expect(goal.value).toBe('20')
+    expect(goal.required).toBe(true)
+    expect(goal.min).toBe('1')
+    expect(goal.max).toBe('1000')
     // jsdom (like browsers for script edits) never reports tooShort, so check the rule itself
     expect(byLabel(page, 'Password').minLength).toBe(12)
     expect(byLabel(page, 'Password').maxLength).toBe(128)
@@ -248,7 +263,25 @@ describe('signing up', () => {
     expect(onLoggedIn).not.toHaveBeenCalled()
   })
 
-  it('clears an old error when switching tabs', async () => {
+  it('clears a signup error when going back to the Log in tab', async () => {
+    fakeServer({
+      'GET /api/auth/options': signupOpen(),
+      'POST /api/auth/signup': jsonResponse(409, { detail: 'An account with that email already exists' }),
+    })
+    const page = await renderPage()
+    await click(tab(page, 'Sign up')!)
+    await fill(byLabel(page, 'Name'), 'Ada')
+    await fill(byLabel(page, 'Email'), 'ada@example.com')
+    await fill(byLabel(page, 'Password'), 'a long enough phrase')
+    await click(button(page, 'Create account'))
+    await flush()
+    expect(alertText(page)).toBe('An account with that email already exists')
+
+    await click(tab(page, 'Log in')!)
+    expect(alertText(page)).toBeNull()
+  })
+
+  it('clears a login error when switching to the Sign up tab', async () => {
     fakeServer({
       'GET /api/auth/options': signupOpen(),
       'POST /api/auth/login': jsonResponse(401, { detail: 'Email or password is incorrect' }),
@@ -258,8 +291,6 @@ describe('signing up', () => {
     expect(alertText(page)).toBe('Email or password is incorrect')
 
     await click(tab(page, 'Sign up')!)
-    expect(alertText(page)).toBeNull()
-    await click(tab(page, 'Log in')!)
     expect(alertText(page)).toBeNull()
   })
 })
