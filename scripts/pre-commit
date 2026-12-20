@@ -1,0 +1,14 @@
+#!/bin/sh
+# Git pre-commit hook: refuse a commit whose staged changes contain a secret (gitleaks, the same scanner as CI).
+# Install once per clone (worktrees share it):
+#   cp scripts/pre-commit .git/hooks/pre-commit && chmod +x .git/hooks/pre-commit
+# For a fake value in a test, end its line with a "gitleaks:allow" comment.
+
+PATH="$PATH:/opt/homebrew/bin:/usr/local/bin" # git GUIs and some shells start without Homebrew on the PATH
+
+if ! command -v gitleaks > /dev/null 2>&1; then
+  echo "pre-commit: gitleaks is not installed, so the secret scan can't run. Install it: brew install gitleaks" >&2
+  exit 1
+fi
+
+exec gitleaks git --pre-commit --staged --redact --no-banner --verbose .
