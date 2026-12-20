@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # One command for every check a change must pass before it counts as done.
 #
-#   scripts/check.sh               quick mode (aim: under 2 minutes): secrets, migrations, frontend lint,
+#   scripts/check.sh               quick mode (aim: under 2 minutes): secrets, banned words, migrations, frontend lint,
 #                                  types and tests, and a backend smoke test that compiles everything and
 #                                  runs every migration on a fresh Postgres (Testcontainers)
 #   scripts/check.sh --full        the same, but with the whole backend test suite (what CI runs)
@@ -101,12 +101,55 @@ check_secrets() {
     esac
   done <<< "$CHANGED"
 
+  # gitleaks, the same scanner as CI and scripts/pre-commit: this branch's commits, staged and unstaged
+  # changes, and new files. Its marker for a test fixture is a trailing "gitleaks:allow" comment.
+  local scanner="built-in rules only (install gitleaks to match CI)"
+  if command -v gitleaks > /dev/null 2>&1; then
+    scanner="gitleaks and built-in rules"
+    local gl_log="$LOGS/gitleaks.log" n=0 code args
+    rm -f "$LOGS"/gitleaks-*.json; : > "$gl_log"
+    local scans=("git --log-opts=$MB..HEAD ." "git --pre-commit --staged ." "git --pre-commit .")
+    while IFS= read -r f; do
+      [ -f "$f" ] && scans+=("dir $f")
+    done < <(git ls-files --others --exclude-standard)
+    for args in "${scans[@]}"; do
+      n=$((n + 1))
+      # word splitting is wanted here: each entry is a subcommand plus its arguments
+      # shellcheck disable=SC2086
+      gitleaks $args --no-banner --redact --exit-code 3 -f json -r "$LOGS/gitleaks-$n.json" >> "$gl_log" 2>&1
+      code=$?
+      # exit 3 means leaks were found; any other non-zero exit means gitleaks itself failed, which must not pass
+      [ "$code" -ne 0 ] && [ "$code" -ne 3 ] && echo "gitleaks failed on '$args': see .check-logs/gitleaks.log" >> "$hits"
+    done
+    python3 - "$LOGS"/gitleaks-*.json >> "$hits" <<'PY'
+import json, sys
+for path in sys.argv[1:]:
+    try:
+        findings = json.load(open(path)) or []
+    except (OSError, ValueError):
+        continue
+    for f in findings:
+        print(f"{f['File']}:{f['StartLine']}  gitleaks {f['RuleID']}")
+PY
+  fi
+
   local count; count=$(sort -u "$hits" | grep -c . || true)
   if [ "$count" -eq 0 ]; then
-    result 1 secrets PASS $(( $(now) - t0 )) "no secrets in $(grep -c . <<< "$CHANGED" || true) changed files"
+    result 1 secrets PASS $(( $(now) - t0 )) "no secrets in $(grep -c . <<< "$CHANGED" || true) changed files ($scanner)"
   else
     result 1 secrets FAIL $(( $(now) - t0 )) "$(sort -u "$hits")"
   fi
+}
+
+# ---------- 8. banned words (scripts/banned-words.sh, word list in .git/info/banned-words) ----------
+check_words() {
+  local t0 out code; t0=$(now)
+  out=$(scripts/banned-words.sh --worktree "$MB" 2>&1); code=$?
+  case "$code" in
+    0) result 8 words PASS $(( $(now) - t0 )) "no banned words in commit messages, changes, file names or the branch name" ;;
+    1) result 8 words FAIL $(( $(now) - t0 )) "$out" ;;
+    *) result 8 words BLOCKED $(( $(now) - t0 )) "$out" ;;
+  esac
 }
 
 # ---------- 2. migrations ----------
@@ -262,6 +305,7 @@ echo "check.sh $MODE   base $BASE ($(git rev-parse --short "$MB"))   $(grep -c .
 START=$(now)
 check_backend & BACKEND_PID=$!
 check_secrets
+check_words
 check_migrations
 check_scope
 check_lint

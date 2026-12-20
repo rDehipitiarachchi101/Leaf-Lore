@@ -38,6 +38,27 @@ cd backend && ./mvnw test
 
 Docker has to be running, since the tests use a real Postgres database.
 
+## Secret scan
+
+[gitleaks](https://github.com/gitleaks/gitleaks) checks for passwords, keys and tokens in three places: CI scans
+every commit, `scripts/check.sh` scans the current branch, and an optional pre-commit hook stops a secret before it
+is committed. To turn the hook on:
+
+```
+brew install gitleaks
+cp scripts/pre-commit .git/hooks/pre-commit && chmod +x .git/hooks/pre-commit
+```
+
+A fake value in a test can end its line with a `gitleaks:allow` comment.
+
+`scripts/banned-words.sh` keeps a private list of words out of commit messages, branch names, file names and code.
+The list stays out of the repo, one word per line in `.git/info/banned-words`. `scripts/check.sh` runs it on the
+current branch, and an optional commit-msg hook runs it on every commit:
+
+```
+cp scripts/commit-msg .git/hooks/commit-msg && chmod +x .git/hooks/commit-msg
+```
+
 ## Built with
 
 Spring Boot, PostgreSQL, React, TypeScript
