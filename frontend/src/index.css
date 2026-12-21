@@ -232,10 +232,18 @@ button.link:hover:not(:disabled) { color: var(--ink); }
 .leaf__vein { stroke: var(--leaf-vein); stroke-width: 0.7; fill: none; stroke-linecap: round; opacity: 0.85; }
 .leaf__rib { stroke: var(--leaf-vein); stroke-width: 1.3; fill: none; stroke-linecap: round; }
 .leaf__rib--foil { stroke: var(--gold); stroke-width: 1.5; }
+.leaf-button { cursor: pointer; outline: none; }
+.leaf-button__ring { fill: none; stroke: none; stroke-width: 1.5; vector-effect: non-scaling-stroke; pointer-events: none; }
+.leaf-button[aria-expanded='true'] .leaf-button__ring { stroke: var(--gold); }
+.leaf-button:focus-visible .leaf-button__ring { stroke: var(--gold); stroke-width: 3; }
+/* The open leaf's reflection, under the cluster */
+.leaf-note { border-top: 1px solid var(--rule); padding-top: 16px; display: grid; gap: 6px; overflow-wrap: anywhere; }
 
 /* Twigs: driftwood, kept mossy green-brown */
 .twig { fill: var(--bark); }
 /* Glass cord: sky-blue glass with white glints, the one surreal accent in the garden */
+/* Drawn over the leaves, so taps have to pass through it */
+.glass-cord { pointer-events: none; }
 .glass-cord path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
 .glass-cord__rim { stroke: var(--glass-rim); stroke-width: 2.8; }
 .glass-cord__core { stroke: var(--glass-core); stroke-width: 1.4; }
@@ -261,8 +269,8 @@ button.link:hover:not(:disabled) { color: var(--ink); }
 /* Reflections */
 .entries { list-style: none; padding: 0; margin: 0; display: grid; gap: 0; }
 .entries li { border-top: 1px solid var(--rule); padding: 16px 0; display: grid; gap: 6px; }
-.entries .eyebrow { margin: 0; }
-.entries .eyebrow strong { color: var(--gold-ink); font-weight: 600; }
+.entries .eyebrow, .leaf-note .eyebrow { margin: 0; }
+.entries .eyebrow strong, .leaf-note .eyebrow strong { color: var(--gold-ink); font-weight: 600; }
 
 /* Background plant shadows: blurred silhouettes, as if cast by a window plant */
 .backdrop { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
