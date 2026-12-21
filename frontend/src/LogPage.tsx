@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { ApiError, getCurrentRead, getGoal, getSessions, localToday, logSession, type CurrentRead, type Me, type Session } from './api'
 import { Cluster } from './Cluster'
 import { FoilText } from './FoilText'
+import { SessionEntry } from './SessionEntry'
 import { ThemePicker } from './ThemePicker'
 
 export function LogPage({ me, onLogout }: { me: Me; onLogout: () => void }) {
@@ -141,9 +142,7 @@ export function LogPage({ me, onLogout }: { me: Me; onLogout: () => void }) {
           <ol className="entries">
             {[...sessions].reverse().map((s) => (
               <li key={s.id}>
-                <p className="eyebrow">{s.localDate} · <strong>{s.pagesRead}</strong> / {s.goalPages} pages</p>
-                <p><span className="muted">Pulled forward:</span> {s.pulledForward}</p>
-                <p><span className="muted">Dragged:</span> {s.dragged}</p>
+                <SessionEntry session={s} />
               </li>
             ))}
           </ol>

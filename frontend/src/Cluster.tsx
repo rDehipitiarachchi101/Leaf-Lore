@@ -1,14 +1,29 @@
+import { useEffect, useState } from 'react'
 import type { Session } from './api'
 import { GlassCord } from './GlassCord'
 import { Leaf } from './Leaf'
 import { leafPosition } from './leafPosition'
+import { SessionEntry } from './SessionEntry'
 import { Twig } from './Twig'
 
 const SPACING = 14 // k in the spiral formula
 const PAD = 52 // room for a full-size leaf and its shadow around the outermost stems
 
-/** One book's cluster: one leaf per session, placed by leafPosition(i). */
+/** One book's cluster: one leaf per session, placed by leafPosition(i). Tapping a leaf shows its reflection. */
 export function Cluster({ sessions, today }: { sessions: Session[]; today: string }) {
+  // The id, not the session: the list is re-fetched after each new sitting
+  const [openId, setOpenId] = useState<number | null>(null)
+  const openSession = sessions.find((s) => s.id === openId)
+
+  // On the document, because focus may have left the leaf by the time Escape is pressed
+  useEffect(() => {
+    function closeOnEscape(e: KeyboardEvent) {
+      if (e.key === 'Escape') setOpenId(null)
+    }
+    document.addEventListener('keydown', closeOnEscape)
+    return () => document.removeEventListener('keydown', closeOnEscape)
+  }, [])
+
   const placed = sessions.map((s, i) => ({ s, ...leafPosition(i, SPACING) }))
 
   // Fit the view to wherever the leaves ended up, so any placement rule stays visible
@@ -20,24 +35,43 @@ export function Cluster({ sessions, today }: { sessions: Session[]; today: strin
   const height = Math.max(...ys) - minY + PAD
 
   return (
-    <svg
-      className="cluster"
-      viewBox={`${minX} ${minY} ${width} ${height}`}
-      role="img"
-      aria-label={`${sessions.length} reading session${sessions.length === 1 ? '' : 's'} on this book`}
-    >
-      {/* The branch: one twig out to each leaf, lit and shadowed as one piece of wood */}
-      <g filter="url(#relief)">
-        {placed.map(({ s, x, y }, i) => (
-          <Twig key={s.id} x={x} y={y} bend={i % 2 === 0 ? 1 : -1} />
+    <>
+      <svg
+        className="cluster"
+        viewBox={`${minX} ${minY} ${width} ${height}`}
+        role="group"
+        aria-label={`${sessions.length} reading session${sessions.length === 1 ? '' : 's'} on this book`}
+      >
+        {/* The branch: one twig out to each leaf, lit and shadowed as one piece of wood */}
+        <g filter="url(#relief)">
+          {placed.map(({ s, x, y }, i) => (
+            <Twig key={s.id} x={x} y={y} bend={i % 2 === 0 ? 1 : -1} />
+          ))}
+          <circle r={4.2} className="twig twig__knot" />
+        </g>
+        {placed.map(({ s, x, y }) => (
+          <Leaf
+            key={s.id}
+            session={s}
+            x={x}
+            y={y}
+            isToday={s.localDate === today}
+            open={s.id === openId}
+            onToggle={() => setOpenId((id) => (id === s.id ? null : s.id))}
+            onShow={() => setOpenId(s.id)}
+          />
         ))}
-        <circle r={4.2} className="twig twig__knot" />
-      </g>
-      {placed.map(({ s, x, y }) => (
-        <Leaf key={s.id} session={s} x={x} y={y} isToday={s.localDate === today} />
-      ))}
-      {/* On top: it's clear glass, so the leaves show through it */}
-      <GlassCord leafCount={placed.length} k={SPACING} />
-    </svg>
+        {/* On top: it's clear glass, so the leaves show through it */}
+        <GlassCord leafCount={placed.length} k={SPACING} />
+      </svg>
+      {/* Always here, so screen readers announce the note when it appears inside */}
+      <div role="status">
+        {openSession && (
+          <div className="leaf-note">
+            <SessionEntry session={openSession} />
+          </div>
+        )}
+      </div>
+    </>
   )
 }

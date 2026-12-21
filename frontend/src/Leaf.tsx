@@ -1,3 +1,4 @@
+import type { KeyboardEvent } from 'react'
 import type { Session } from './api'
 import { OAK_HALF, OAK_VEINS } from './leafShape'
 
@@ -6,6 +7,9 @@ type LeafProps = {
   x: number
   y: number
   isToday: boolean
+  open: boolean // this leaf's reflection is showing
+  onToggle: () => void
+  onShow: () => void
 }
 
 /**
@@ -15,8 +19,10 @@ type LeafProps = {
  * Texture: the veins are drawn paler than the leaf, and the #relief filter reads pale lines
  * as raised ridges. The filter sits on the outer, unrotated group so every leaf is lit
  * from the same top-left light, whichever way it points.
+ *
+ * SVG can't contain a real <button>, so the group takes the role and handles the keys a button would.
  */
-export function Leaf({ session, x, y, isToday }: LeafProps) {
+export function Leaf({ session, x, y, isToday, open, onToggle, onShow }: LeafProps) {
   const ratio = Math.min(session.pagesRead / session.goalPages, 1)
   const met = session.pagesRead >= session.goalPages
   const scale = 0.55 + 0.45 * ratio
@@ -30,27 +36,53 @@ export function Leaf({ session, x, y, isToday }: LeafProps) {
   const upperClass = upperHalfLit ? 'leaf__lit' : 'leaf__shade'
   const lowerClass = upperHalfLit ? 'leaf__shade' : 'leaf__lit'
 
+  function handleKeyDown(e: KeyboardEvent) {
+    if (e.key !== 'Enter' && e.key !== ' ') return
+    e.preventDefault() // Space would scroll the page
+    if (!e.repeat) onToggle()
+  }
+
+  // Tab's key-up lands on the leaf that Tab just moved to. Not onFocus: a mouse click focuses the leaf
+  // before it clicks it, so opening on focus would let that same click close it again.
+  function handleKeyUp(e: KeyboardEvent) {
+    if (e.key === 'Tab') onShow()
+  }
+
   return (
     <g
+      className="leaf-button"
       transform={`translate(${x} ${y})`}
-      opacity={opacity}
-      className={['leaf', isToday && 'leaf--today', !met && 'leaf--short'].filter(Boolean).join(' ')}
+      role="button"
+      tabIndex={0}
+      aria-expanded={open}
+      onClick={onToggle}
+      onKeyDown={handleKeyDown}
+      onKeyUp={handleKeyUp}
     >
       <title>{`${session.localDate}: ${session.pagesRead} of ${session.goalPages} pages`}</title>
-      <g filter={isToday ? 'url(#relief-lifted)' : 'url(#relief)'}>
-        <g transform={orient}>
-          <path d={OAK_HALF} className={upperClass} />
-          <path d={OAK_HALF} transform="scale(1 -1)" className={lowerClass} />
-          <path d={OAK_VEINS} className="leaf__vein" />
-          <path d={OAK_VEINS} transform="scale(1 -1)" className="leaf__vein" />
-          <path d="M-1,0 L37,0" className="leaf__rib" />
+      <g
+        opacity={opacity}
+        className={['leaf', isToday && 'leaf--today', !met && 'leaf--short'].filter(Boolean).join(' ')}
+      >
+        <g filter={isToday ? 'url(#relief-lifted)' : 'url(#relief)'}>
+          <g transform={orient}>
+            <path d={OAK_HALF} className={upperClass} />
+            <path d={OAK_HALF} transform="scale(1 -1)" className={lowerClass} />
+            <path d={OAK_VEINS} className="leaf__vein" />
+            <path d={OAK_VEINS} transform="scale(1 -1)" className="leaf__vein" />
+            <path d="M-1,0 L37,0" className="leaf__rib" />
+          </g>
         </g>
+        {isToday && (
+          <g transform={orient}>
+            <path d="M1,0 L37,0" className="leaf__rib leaf__rib--foil" filter="url(#foil-line)" />
+          </g>
+        )}
       </g>
-      {isToday && (
-        <g transform={orient}>
-          <path d="M1,0 L37,0" className="leaf__rib leaf__rib--foil" filter="url(#foil-line)" />
-        </g>
-      )}
+      {/* Marks the open or focused leaf. Outside the group above, so a pale leaf's ring isn't dimmed */}
+      <g transform={orient}>
+        <ellipse cx={20} rx={24} ry={12} className="leaf-button__ring" />
+      </g>
     </g>
   )
 }
