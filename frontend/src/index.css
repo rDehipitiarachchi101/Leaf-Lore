@@ -267,7 +267,8 @@ button.link:hover:not(:disabled) { color: var(--ink); }
 .twig__grain { stroke: var(--bark-grain); stroke-width: 0.35; fill: none; stroke-linecap: round; opacity: 0.8; }
 
 /* Reflections */
-.entries { list-style: none; padding: 0; margin: 0; display: grid; gap: 0; }
+/* A long unbroken word must wrap, or it stretches the whole page */
+.entries { list-style: none; padding: 0; margin: 0; display: grid; gap: 0; overflow-wrap: anywhere; }
 .entries li { border-top: 1px solid var(--rule); padding: 16px 0; display: grid; gap: 6px; }
 .entries .eyebrow, .leaf-note .eyebrow { margin: 0; }
 .entries .eyebrow strong, .leaf-note .eyebrow strong { color: var(--gold-ink); font-weight: 600; }
