@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { ApiError, getCurrentRead, getGoal, getSessions, localToday, logSession, type CurrentRead, type Me, type Session } from './api'
 import { Cluster } from './Cluster'
+import { DemoNote } from './DemoNote'
 import { FoilText } from './FoilText'
 import { SessionEntry } from './SessionEntry'
 import { ThemePicker } from './ThemePicker'
@@ -110,10 +111,7 @@ export function LogPage({ me, onLogout }: { me: Me; onLogout: () => void }) {
           <h2>Today's leaf</h2>
           {/* The demo is shared and the server refuses its writes, so don't offer a form that can't save */}
           {me.demo ? (
-            <div className="log">
-              <p className="muted">This is a shared demo garden, so it's look-only. Sign up to grow a garden of your own.</p>
-              <button className="link" onClick={onLogout}>Log out and make your own garden</button>
-            </div>
+            <DemoNote onLogout={onLogout} />
           ) : (
             <form className="log" onSubmit={handleSubmit}>
               <label>
