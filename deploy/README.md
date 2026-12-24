@@ -27,14 +27,15 @@ Syntax:
 
 The whole stack, at https://localhost (your browser will warn about the local certificate; that's expected):
 
-    DOMAIN=localhost DB_PASSWORD=local-only DB_ADMIN_PASSWORD=local-admin \
-      docker compose -f deploy/compose.prod.yml up --build -d
+    deploy/build.sh    # prints the TAG to use below
+    export TAG=PASTE_IT_HERE DOMAIN=localhost DB_PASSWORD=local-only DB_ADMIN_PASSWORD=local-admin
+    docker compose -f deploy/compose.prod.yml -p leaflore-rehearsal up -d
     curl -ki https://localhost/api/nope     # 401 from Spring, not a web page
     curl -ki https://localhost/some/page    # 200 and index.html
-    DOMAIN=localhost DB_PASSWORD=local-only DB_ADMIN_PASSWORD=local-admin \
-      docker compose -f deploy/compose.prod.yml down -v
+    docker compose -f deploy/compose.prod.yml -p leaflore-rehearsal down -v
 
-`down -v` deletes the database. Only ever use it for this local check, never on the server.
+`down -v` deletes the database. Only ever use it for this local check, never on the server. The project
+name `leaflore-rehearsal` keeps this stack's data apart from every other one.
 
 ## First deploy
 
@@ -80,18 +81,70 @@ repeat the `up` command:
 
 ## Every deploy
 
-1. **Mac**: build the images and send them over. Needs an Apple Silicon Mac, since the server is ARM too.
+Every version is tagged with the git commit it was built from, and both images share that tag.
 
-        docker build -t leaflore-backend backend
-        docker build -t leaflore-web frontend
-        docker save leaflore-web leaflore-backend | gzip | ssh ubuntu@SERVER 'gunzip | docker load'
+1. **Mac**: check out the commit to deploy, build it, and send the images over. The script refuses to run
+   with uncommitted changes. Needs an Apple Silicon Mac, since the server is ARM too.
 
-2. **Server**: start the new version and check it.
+        deploy/build.sh    # prints TAG=...
+        TAG=PASTE_IT_HERE
+        docker save leaflore-web:$TAG leaflore-backend:$TAG | gzip | ssh ubuntu@SERVER 'gunzip | docker load'
+
+   If `compose.prod.yml`, `Caddyfile` or `backup.sh` changed, copy them over too, as in "First deploy".
+
+2. **Server**: if this version adds a file to `backend/src/main/resources/db/migration`, take a backup
+   first with `~/leaflore/backup.sh`. Rolling back may need it. (Skip this on the first deploy.)
+
+3. **Server**: write down the tag that is running now (the one to go back to), then set the new one.
 
         cd ~/leaflore
-        docker compose -f compose.prod.yml up -d --no-build
+        grep '^TAG=' .env >> deploys.log
+        nano .env    # set TAG to the new tag
+
+4. **Server**: start the new version and check it.
+
+        docker compose -f compose.prod.yml up -d
         docker compose -f compose.prod.yml ps
         docker compose -f compose.prod.yml logs --tail 50 backend
+
+Older images stay on the server. Keep at least the last three versions, and remove older ones by tag so
+they don't fill the disk. Don't use `docker image prune -a`: it deletes every version that isn't
+running, including the one you would roll back to.
+
+    docker images 'leaflore-*'
+    docker rmi leaflore-web:OLD_TAG leaflore-backend:OLD_TAG
+
+## Roll back
+
+First check whether the bad version changed the database. **Mac**, from the repo root:
+
+    git diff --stat GOOD_TAG BAD_TAG -- backend/src/main/resources/db/migration
+
+**Nothing listed, or the migration only added things the old code can ignore** (a new table, or a new
+column that is optional or has a default). **Server**: put the old tag back and start it.
+
+    cd ~/leaflore
+    tail -3 deploys.log    # the last line is the version that ran before this one
+    nano .env              # set TAG to it
+    docker compose -f compose.prod.yml up -d
+    docker compose -f compose.prod.yml ps
+    docker compose -f compose.prod.yml logs --tail 50 backend
+
+**The migration removed, renamed or changed something, or added a required column with no default.**
+Going back to the old images does not undo a migration: the database keeps the new schema. The old code
+may refuse to start, or start and then fail when someone saves. If it refuses, Docker keeps restarting it,
+so `ps` shows `health: starting` over and over, and the log says `Schema validation: missing column`.
+Pick one:
+
+- **Fix forward (usually better).** Correct the problem in a new commit, with a new migration if the
+  schema is wrong, and deploy that. Nothing is lost. Never edit a migration that has already run.
+- **Go back to the backup taken before the deploy.** Everything written since then is lost. Set `TAG` to
+  the old version, then follow "Restore" below with that dump. In its step 5, run
+  `docker compose -f compose.prod.yml up -d` instead of `start backend`, which would start the bad
+  version again.
+
+To avoid the hard case, change the schema in two deploys: add the new thing first, and remove the old
+one in a later deploy, once no version you might roll back to still uses it.
 
 ## Backups
 
