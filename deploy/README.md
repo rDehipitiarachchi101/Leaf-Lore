@@ -195,8 +195,18 @@ The morning after the first scheduled run, check that it really worked:
 
 - **Server**: `tail -3 ~/leaflore/backup.log` ends with an `OK` line.
 
-Practise the restore below once on a throwaway local stack before launch, so the first real one isn't
-the first one. `BACKUP_LOCAL_DIR=/some/folder ./backup.sh` makes a dump there instead of uploading it.
+Practise the restore below on a throwaway local stack now and then, so a real one is never the first
+one. **Mac**, in the terminal where you started the stack from "Check the Caddyfile", since `backup.sh`
+needs the same settings:
+
+    export COMPOSE_PROJECT_NAME=leaflore-rehearsal BACKUP_LOCAL_DIR=$HOME/leaflore-practice
+    export DOMAIN=localhost DB_PASSWORD=local-only DB_ADMIN_PASSWORD=local-admin
+    mkdir -p "$BACKUP_LOCAL_DIR" && deploy/backup.sh
+
+`BACKUP_LOCAL_DIR` saves the dump in that folder instead of uploading it. `COMPOSE_PROJECT_NAME` must be
+the project name the stack was started with (`-p`). Without it, `backup.sh` looks for `leaflore-prod`.
+Then follow "Restore" from step 2, with `-f deploy/compose.prod.yml -p leaflore-rehearsal` in place of
+`-f compose.prod.yml`, and the dump's full path in place of `FILE.dump`.
 
 Backups leave out login sessions, so a restore logs everyone out. Dumps made before this rule was added
 still contain logins. Each stays valid for as long as its owner keeps using the site (the 14 days restart
@@ -205,7 +215,7 @@ with every use), so treat those dumps as secrets until the bucket's 30-day rule 
 ## Restore
 
 This replaces the live data with a dump. Any dump works, old or new. The dump goes into a fresh database
-first, and the live one is swapped out only once that worked, so a failed restore changes nothing.
+first, and the live one is swapped out only once that worked, so a failed restore changes nothing. With a small database, the site is down for well under a minute.
 
 1. **Mac**: download the dump from S3 and copy it over.
 
@@ -259,5 +269,10 @@ first, and the live one is swapped out only once that worked, so a failed restor
           SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = 'leaflore' AND pid <> pg_backend_pid();
           ALTER DATABASE leaflore RENAME TO leaflore_failed;
           ALTER DATABASE leaflore_old RENAME TO leaflore"
+
+   Once the site looks right again, drop the restored copy. If it stays, the next undo fails because
+   the name is taken:
+
+        docker compose -f compose.prod.yml exec db psql -U postgres -c 'DROP DATABASE leaflore_failed WITH (FORCE)'
 
 The restore runs as `leaflore`, so the app still owns its tables afterwards.
