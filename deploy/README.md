@@ -132,7 +132,9 @@ column that is optional or has a default). **Server**: put the old tag back and 
 
 **The migration removed, renamed or changed something, or added a required column with no default.**
 Going back to the old images does not undo a migration: the database keeps the new schema. The old code
-may refuse to start, or start and then fail when someone saves. Pick one:
+may refuse to start, or start and then fail when someone saves. If it refuses, Docker keeps restarting it,
+so `ps` shows `health: starting` over and over, and the log says `Schema validation: missing column`.
+Pick one:
 
 - **Fix forward (usually better).** Correct the problem in a new commit, with a new migration if the
   schema is wrong, and deploy that. Nothing is lost. Never edit a migration that has already run.
