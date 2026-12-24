@@ -51,6 +51,26 @@ name `leaflore-rehearsal` keeps this stack's data apart from every other one.
 
 3. Follow "Every deploy" below.
 
+## Uptime check
+
+An outside service requests `https://DOMAIN/api/health` every few minutes and emails you when it fails.
+
+- It answers 200 `{"status":"up"}` when the app and its database work, and 503 `{"status":"down"}` when
+  the database has not answered for 15 seconds. If the backend is stopped, Caddy answers 502 instead. If
+  the whole server is down, nothing answers. The service counts all of these as down.
+- It is the only `/api` route besides `/api/auth/*` that works without logging in, and it never says why
+  something is down. For that, read the backend's log on the server.
+- The app checks the database itself every 5 seconds, and the address only reports the latest result. So
+  requests to it never reach Postgres, however many there are and whatever cookies they carry.
+
+Set it up once the site is live, with a free [UptimeRobot](https://uptimerobot.com) account:
+
+1. Create the account with an email you read, and confirm the address.
+2. Add a new monitor of type **HTTP(s)**, with the URL `https://DOMAIN/api/health` and a 5-minute interval.
+3. Turn on email alerts for it.
+4. Test it once. **Server**: `docker compose -f compose.prod.yml stop backend`, and wait for the "down" email
+   (up to about 10 minutes). Then `docker compose -f compose.prod.yml start backend`, and wait for "up".
+
 ## Database roles
 
 - `leaflore` is a normal role that owns the app's database. The app, migrations, backups and restores use it.
