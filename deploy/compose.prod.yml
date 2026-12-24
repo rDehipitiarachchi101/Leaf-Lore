@@ -1,6 +1,7 @@
 # Production: Caddy (HTTPS + frontend) -> Spring Boot -> Postgres, on one server.
 # Only Caddy publishes ports. The backend and database are reachable only from inside this network.
 # Settings come from a .env file next to this one (see .env.example).
+# TAG picks the version: the git commit that build.sh built both images from.
 name: leaflore-prod
 
 x-logging: &logging
@@ -9,8 +10,8 @@ x-logging: &logging
 
 services:
   web:
-    image: leaflore-web
-    build: ../frontend
+    image: leaflore-web:${TAG:?set TAG in .env}
+    pull_policy: never # built on the Mac and copied over, never downloaded
     restart: unless-stopped
     depends_on:
       backend: { condition: service_healthy }
@@ -26,8 +27,8 @@ services:
     logging: *logging
 
   backend:
-    image: leaflore-backend
-    build: ../backend
+    image: leaflore-backend:${TAG:?set TAG in .env}
+    pull_policy: never
     restart: unless-stopped
     depends_on:
       db: { condition: service_healthy }
