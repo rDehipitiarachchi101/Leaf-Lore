@@ -103,7 +103,7 @@ An outside service requests `https://DOMAIN/api/health` every few minutes and em
 - It is the only `/api` route besides `/api/auth/*` that works without logging in, and it never says why
   something is down. For that, read the backend's log on the server.
 - The app checks the database itself every 5 seconds, and the address only reports the latest result. So
-  requests to it never reach Postgres, however many there are.
+  requests to it never reach Postgres, however many there are and whatever cookies they carry.
 
 Set it up once the site is live, with a free [UptimeRobot](https://uptimerobot.com) account:
 

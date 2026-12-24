@@ -24,7 +24,6 @@ class SecurityConfig {
 		http
 			.authorizeHttpRequests(auth -> auth
 				.requestMatchers("/api/auth/**").permitAll()
-				.requestMatchers("/api/health").permitAll()
 				.requestMatchers("/api/**").authenticated()
 				.anyRequest().permitAll())
 			// Single-page-app CSRF: token in a readable XSRF-TOKEN cookie, echoed back in the X-XSRF-TOKEN header
