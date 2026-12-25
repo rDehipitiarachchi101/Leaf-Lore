@@ -34,7 +34,8 @@ class DatabaseCheckTests {
 	@Test
 	void downOnceTheLastAnswerIsTooOldAndUpAgainAfterANewOne() {
 		check.run();
-		clock.advance(DatabaseCheck.MAX_AGE.minusMillis(1));
+		// Written out, not MAX_AGE, so changing the limit fails here: deploy/README.md promises 15 seconds
+		clock.advance(Duration.ofSeconds(15).minusMillis(1));
 		assertThat(check.isUp()).isTrue();
 
 		// No new answer, whether the checks are failing or one is stuck
