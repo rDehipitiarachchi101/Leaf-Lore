@@ -220,17 +220,30 @@ The morning after the first scheduled run, check that it really worked:
 - **Server**: `tail -3 ~/leaflore/backup.log` ends with an `OK` line.
 
 Practise the restore below on a throwaway local stack now and then, so a real one is never the first
-one. **Mac**, in the terminal where you started the stack from "Check the Caddyfile", since `backup.sh`
-needs the same settings:
+one. **Mac**, from the repo root, all in one new terminal:
 
-    export COMPOSE_PROJECT_NAME=leaflore-rehearsal BACKUP_LOCAL_DIR=$HOME/leaflore-practice
-    export DOMAIN=localhost DB_PASSWORD=local-only DB_ADMIN_PASSWORD=local-admin
-    mkdir -p "$BACKUP_LOCAL_DIR" && deploy/backup.sh
+1. Start the stack. Go on once `ps` shows `backend` as healthy, since it creates the tables first.
 
-`BACKUP_LOCAL_DIR` saves the dump in that folder instead of uploading it. `COMPOSE_PROJECT_NAME` must be
-the project name the stack was started with (`-p`). Without it, `backup.sh` looks for `leaflore-prod`.
-Then follow "Restore" from step 2, with `-f deploy/compose.prod.yml -p leaflore-rehearsal` in place of
-`-f compose.prod.yml`, and the dump's full path in place of `FILE.dump`.
+        deploy/build.sh    # prints the TAG to use below
+        export TAG=PASTE_IT_HERE DOMAIN=localhost DB_PASSWORD=local-only DB_ADMIN_PASSWORD=local-admin
+        export COMPOSE_PROJECT_NAME=leaflore-rehearsal BACKUP_LOCAL_DIR=$HOME/leaflore-practice
+        docker compose -f deploy/compose.prod.yml -p leaflore-rehearsal up -d
+        docker compose -f deploy/compose.prod.yml -p leaflore-rehearsal ps
+
+2. Back it up. `BACKUP_LOCAL_DIR` saves the dump in that folder instead of uploading it.
+   `COMPOSE_PROJECT_NAME` must be the project name the stack was started with (`-p`). Without it,
+   `backup.sh` looks for `leaflore-prod`.
+
+        mkdir -p "$BACKUP_LOCAL_DIR" && deploy/backup.sh
+
+3. Follow "Restore" from step 2, but skip its `cd ~/leaflore`. Use `-f deploy/compose.prod.yml -p
+   leaflore-rehearsal` in place of `-f compose.prod.yml`, and the dump's full path in place of `FILE.dump`.
+
+4. Remove the stack with its database, and the practice dumps. Then close the terminal, so its settings
+   don't reach anything else.
+
+        docker compose -f deploy/compose.prod.yml -p leaflore-rehearsal down -v
+        rm -r "$HOME/leaflore-practice"
 
 Backups leave out login sessions, so a restore logs everyone out. Dumps made before this rule was added
 still contain logins. Each stays valid for as long as its owner keeps using the site (the 14 days restart
