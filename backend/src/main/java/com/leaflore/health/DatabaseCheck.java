@@ -1,5 +1,7 @@
 package com.leaflore.health;
 
+import java.sql.Connection;
+import java.sql.Statement;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -25,6 +27,12 @@ class DatabaseCheck {
 	 */
 	static final Duration MAX_AGE = Duration.ofSeconds(15);
 
+	/**
+	 * How long one check waits for its answer. Without a limit, a connection that died without a word (no reset, no
+	 * close) would hold the check forever, and health would stay down until a restart.
+	 */
+	private static final Duration ANSWER_LIMIT = Duration.ofSeconds(3);
+
 	private static final Logger log = LoggerFactory.getLogger(DatabaseCheck.class);
 
 	private final JdbcTemplate jdbc;
@@ -41,7 +49,13 @@ class DatabaseCheck {
 	@Scheduled(fixedDelayString = "PT5S")
 	void run() {
 		try {
-			jdbc.queryForObject("SELECT 1", Integer.class);
+			jdbc.execute((Connection connection) -> {
+				// Only for this check: the pool puts its own setting back when it gets the connection back
+				connection.setNetworkTimeout(Runnable::run, (int) ANSWER_LIMIT.toMillis());
+				try (Statement statement = connection.createStatement()) {
+					return statement.execute("SELECT 1");
+				}
+			});
 			lastAnswer = clock.instant();
 		}
 		catch (DataAccessException e) {
