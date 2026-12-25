@@ -42,8 +42,8 @@ name `leaflore-rehearsal` keeps this stack's data apart from every other one.
 1. **Mac**: copy the deploy files.
 
         ssh ubuntu@SERVER mkdir -p leaflore
-        scp deploy/compose.prod.yml deploy/init-db.sql deploy/Caddyfile deploy/backup.sh deploy/.env.example \
-          ubuntu@SERVER:leaflore/
+        scp deploy/compose.prod.yml deploy/init-db.sql deploy/Caddyfile deploy/backup.sh deploy/version.sh \
+          deploy/.env.example ubuntu@SERVER:leaflore/
 
 2. **Server**: create the settings file and fill it in. Generate two different database passwords.
 
@@ -61,7 +61,8 @@ An outside service requests `https://DOMAIN/api/health` every few minutes and em
 - It is the only `/api` route besides `/api/auth/*` that works without logging in, and it never says why
   something is down. For that, read the backend's log on the server.
 - The app checks the database itself every 5 seconds, and the address only reports the latest result. So
-  requests to it never reach Postgres, however many there are and whatever cookies they carry.
+  GET and HEAD requests to it never reach Postgres, however many there are and whatever cookies they
+  carry. Any other method is refused, but only after its session cookie, if it has one, is looked up there.
 
 Set it up once the site is live, with a free [UptimeRobot](https://uptimerobot.com) account:
 
@@ -110,16 +111,15 @@ Every version is tagged with the git commit it was built from, and both images s
         TAG=PASTE_IT_HERE
         docker save leaflore-web:$TAG leaflore-backend:$TAG | gzip | ssh ubuntu@SERVER 'gunzip | docker load'
 
-   If `compose.prod.yml`, `Caddyfile` or `backup.sh` changed, copy them over too, as in "First deploy".
+   If `compose.prod.yml`, `Caddyfile`, `backup.sh` or `version.sh` changed, copy them over too, as in "First deploy".
 
 2. **Server**: if this version adds a file to `backend/src/main/resources/db/migration`, take a backup
    first with `~/leaflore/backup.sh`. Rolling back may need it. (Skip this on the first deploy.)
 
-3. **Server**: write down the tag that is running now (the one to go back to), then set the new one.
+3. **Server**: set the new version. This puts the tag in `.env` and adds a line to `deploys.log`.
 
         cd ~/leaflore
-        grep '^TAG=' .env >> deploys.log
-        nano .env    # set TAG to the new tag
+        ./version.sh use PASTE_THE_TAG_HERE
 
 4. **Server**: start the new version and check it.
 
@@ -127,8 +127,16 @@ Every version is tagged with the git commit it was built from, and both images s
         docker compose -f compose.prod.yml ps
         docker compose -f compose.prod.yml logs --tail 50 backend
 
-Older images stay on the server. Keep at least the last three versions, and remove older ones by tag so
-they don't fill the disk. Don't use `docker image prune -a`: it deletes every version that isn't
+5. **Server**: record how it did. The next `use` is refused until you have.
+
+        ./version.sh works    # or: ./version.sh failed
+
+Every line in `deploys.log` ends with the version to go back to: the last one recorded as working, never the
+one that is set now or one that turned out bad. So the last line is also right after a rollback or several
+failed deploys.
+
+Older images stay on the server. Keep at least the last three versions and always the one the last line of
+`deploys.log` says to go back to, and remove older ones by tag so they don't fill the disk. Don't use `docker image prune -a`: it deletes every version that isn't
 running, including the one you would roll back to.
 
     docker images 'leaflore-*'
@@ -136,16 +144,21 @@ running, including the one you would roll back to.
 
 ## Roll back
 
-First check whether the bad version changed the database. **Mac**, from the repo root:
+**Server**: record that the version is bad. The line this prints names it (BAD_TAG), then the version to go
+back to (GOOD_TAG).
+
+    cd ~/leaflore
+    ./version.sh failed
+
+Then check whether the bad version changed the database. **Mac**, from the repo root:
 
     git diff --stat GOOD_TAG BAD_TAG -- backend/src/main/resources/db/migration
 
 **Nothing listed, or the migration only added things the old code can ignore** (a new table, or a new
-column that is optional or has a default). **Server**: put the old tag back and start it.
+column that is optional or has a default). **Server**: set the good version, start it, and record it with
+`./version.sh works` once it looks right.
 
-    cd ~/leaflore
-    tail -3 deploys.log    # the last line is the version that ran before this one
-    nano .env              # set TAG to it
+    ./version.sh use GOOD_TAG
     docker compose -f compose.prod.yml up -d
     docker compose -f compose.prod.yml ps
     docker compose -f compose.prod.yml logs --tail 50 backend
@@ -158,10 +171,10 @@ Pick one:
 
 - **Fix forward (usually better).** Correct the problem in a new commit, with a new migration if the
   schema is wrong, and deploy that. Nothing is lost. Never edit a migration that has already run.
-- **Go back to the backup taken before the deploy.** Everything written since then is lost. Set `TAG` to
-  the old version, then follow "Restore" below with that dump. In its step 5, run
+- **Go back to the backup taken before the deploy.** Everything written since then is lost. Set
+  the old version with `./version.sh use GOOD_TAG`, then follow "Restore" below with that dump. In its step 5, run
   `docker compose -f compose.prod.yml up -d` instead of `start backend`, which would start the bad
-  version again.
+  version again. Once the site looks right, record it with `./version.sh works`.
 
 To avoid the hard case, change the schema in two deploys: add the new thing first, and remove the old
 one in a later deploy, once no version you might roll back to still uses it.
