@@ -2,8 +2,8 @@
 # One command for every check a change must pass before it counts as done.
 #
 #   scripts/check.sh               quick mode (aim: under 2 minutes): secrets, banned words, migrations, frontend lint,
-#                                  types and tests, and a backend smoke test that compiles everything and
-#                                  runs every migration on a fresh Postgres (Testcontainers)
+#                                  types, tests and browser layout test, and a backend smoke test that compiles
+#                                  everything and runs every migration on a fresh Postgres (Testcontainers)
 #   scripts/check.sh --full        the same, but with the whole backend test suite (what CI runs)
 #   scripts/check.sh --base REF    compare against REF instead of origin/main
 #   scripts/check.sh --task FILE   also fail if the change touches a path listed under
@@ -11,7 +11,7 @@
 #
 # Prints one line per check: PASS, FAIL, SKIP or BLOCKED, with the file or test and the first error.
 # Full tool output goes to .check-logs/ (git-ignored).
-# Exit code: 0 = nothing failed (skips allowed), 1 = a check failed, 2 = blocked (a tool is missing).
+# Exit code: 0 = nothing failed (skips allowed), 1 = a check failed, 2 = blocked (a tool is missing or a port is busy).
 
 set -uo pipefail
 
@@ -262,6 +262,28 @@ check_fe_tests() {
   fi
 }
 
+# ---------- 9. frontend layout in a real browser (Playwright) ----------
+check_browser() {
+  local t0 log="$LOGS/frontend-layout.log"; t0=$(now)
+  # Checked apart from FE_READY: a node_modules from before Playwright was added has tsc but not this
+  if [ ! -x frontend/node_modules/.bin/playwright ]; then
+    result 9 frontend-layout BLOCKED 0 "Playwright is missing. Run: cd frontend && npm ci"
+    return
+  fi
+  if (cd frontend && CI=true npm run test:browser --silent) > "$log" 2>&1; then
+    result 9 frontend-layout PASS $(( $(now) - t0 )) "$(grep -E '^ +[0-9]+ passed' "$log" | sed -E 's/^ +//')"
+  # A busy port or a missing browser says nothing about the change, so neither is a FAIL
+  elif grep -qE '4183.* already (used|in use)' "$log"; then
+    result 9 frontend-layout BLOCKED $(( $(now) - t0 )) "port 4183 is in use, perhaps by check.sh in another worktree. Free it, then run this again"
+  elif grep -q "distribution '[a-z-]*' is not found" "$log"; then
+    result 9 frontend-layout BLOCKED $(( $(now) - t0 )) "Google Chrome isn't installed, and the layout test needs it. Install it from google.com/chrome"
+  else
+    result 9 frontend-layout FAIL $(( $(now) - t0 )) \
+      "$(grep -E '^ +✘' "$log" | sed -E 's/^ +✘ +[0-9]+ //')" \
+      "$(grep -qE '^ +✘' "$log" || tail -3 "$log")"
+  fi
+}
+
 # ---------- 7. backend ----------
 check_backend() {
   local t0; t0=$(now)
@@ -311,6 +333,7 @@ check_scope
 check_lint
 check_types
 check_fe_tests
+check_browser
 wait "$BACKEND_PID"
 
 failed=0; skipped=0; blocked=0
