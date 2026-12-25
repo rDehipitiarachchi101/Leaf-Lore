@@ -1,9 +1,13 @@
 package com.leaflore.health;
 
+import java.sql.Connection;
 import java.time.Clock;
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
 
 import com.leaflore.TestcontainersConfiguration;
+import com.zaxxer.hikari.HikariDataSource;
 import org.junit.jupiter.api.Test;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -35,6 +39,9 @@ class HealthScheduleTests {
 	@Autowired
 	MockMvc mvc;
 
+	@Autowired
+	HikariDataSource pool;
+
 	@Test
 	void theAppChecksItsDatabaseAgainAndAgain() {
 		healthTurnsUp();
@@ -42,6 +49,23 @@ class HealthScheduleTests {
 		// The last answer is now too old, so only a new check can turn it up again
 		time.advance(Duration.ofMinutes(1));
 		healthTurnsUp();
+	}
+
+	@Test
+	void requestsHoldingEveryConnectionDoNotTurnHealthDown() throws Exception {
+		List<Connection> held = new ArrayList<>();
+		try {
+			while (held.size() < pool.getMaximumPoolSize()) {
+				held.add(pool.getConnection());
+			}
+			time.advance(Duration.ofMinutes(1));
+			healthTurnsUp();
+		}
+		finally {
+			for (Connection connection : held) {
+				connection.close();
+			}
+		}
 	}
 
 	private void healthTurnsUp() {

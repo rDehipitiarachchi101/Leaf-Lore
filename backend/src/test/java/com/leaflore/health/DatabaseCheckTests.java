@@ -5,11 +5,11 @@ import java.time.Duration;
 import org.junit.jupiter.api.Test;
 
 import org.springframework.dao.DataAccessResourceFailureException;
-import org.springframework.jdbc.core.ConnectionCallback;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -48,7 +48,7 @@ class DatabaseCheckTests {
 
 	@Test
 	void aFailedCheckIsNotAnAnswer() {
-		when(jdbc.execute(any(ConnectionCallback.class)))
+		when(jdbc.queryForObject(anyString(), eq(Integer.class)))
 			.thenThrow(new DataAccessResourceFailureException("connection refused"));
 		check.run();
 		assertThat(check.isUp()).isFalse();
@@ -60,7 +60,7 @@ class DatabaseCheckTests {
 		for (int i = 0; i < 1000; i++) {
 			check.isUp();
 		}
-		verify(jdbc, times(1)).execute(any(ConnectionCallback.class));
+		verify(jdbc, times(1)).queryForObject(anyString(), eq(Integer.class));
 	}
 
 }
