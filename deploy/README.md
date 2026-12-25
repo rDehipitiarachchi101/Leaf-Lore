@@ -155,8 +155,17 @@ Then check whether the bad version changed the database. **Mac**, from the repo 
     git diff --stat GOOD_TAG BAD_TAG -- backend/src/main/resources/db/migration
 
 **Nothing listed, or the migration only added things the old code can ignore** (a new table, or a new
-column that is optional or has a default). **Server**: set the good version, start it, and record it with
-`./version.sh works` once it looks right.
+column that is optional or has a default). Go back to the old version.
+
+**Mac**: put its deploy files back first. The tag only covers the images, so a bad `Caddyfile`,
+`compose.prod.yml` or `backup.sh` would otherwise stay. (`version.sh` stays as it is: it holds no settings.)
+
+    git archive GOOD_TAG:deploy compose.prod.yml Caddyfile backup.sh | ssh ubuntu@SERVER 'tar -x -C leaflore'
+
+This replaces edits made on the server. If you added a folder to the `PATH` line of `backup.sh` there (see
+"Backups"), add it again.
+
+**Server**: set the good version, start it, and record it with `./version.sh works` once it looks right.
 
     ./version.sh use GOOD_TAG
     docker compose -f compose.prod.yml up -d
@@ -171,10 +180,12 @@ Pick one:
 
 - **Fix forward (usually better).** Correct the problem in a new commit, with a new migration if the
   schema is wrong, and deploy that. Nothing is lost. Never edit a migration that has already run.
-- **Go back to the backup taken before the deploy.** Everything written since then is lost. Set
-  the old version with `./version.sh use GOOD_TAG`, then follow "Restore" below with that dump. In its step 5, run
+- **Go back to the backup taken before the deploy.** Everything written since then is lost. Put
+  the old deploy files back with the `git archive` command above and set the old version with
+  `./version.sh use GOOD_TAG`, then follow "Restore" below with that dump. In its step 5, run
   `docker compose -f compose.prod.yml up -d` instead of `start backend`, which would start the bad
-  version again. Once the site looks right, record it with `./version.sh works`.
+  version again. For the same reason, if its step 3 fails, leave the backend stopped, then fix the cause and
+  restore again, or fix forward. Once the site looks right, record it with `./version.sh works`.
 
 To avoid the hard case, change the schema in two deploys: add the new thing first, and remove the old
 one in a later deploy, once no version you might roll back to still uses it.
