@@ -9,6 +9,8 @@ export default defineConfig({
     proxy: { '/api': 'http://localhost:8080' },
   },
   test: {
+    // browser-tests/ belongs to Playwright (npm run test:browser)
+    include: ['src/**/*.test.{ts,tsx}'],
     // Plain Node by default; files that need a DOM opt in with a @vitest-environment jsdom comment.
     // Undo spies and stubbed globals after every test so one test can't leak into the next.
     environment: 'node',

@@ -1,0 +1,84 @@
+// Long text from a reader or a book must wrap, not stretch the page sideways: on a stretched page the leaves
+// can't be tapped. jsdom does no layout, so this needs a real browser.
+import { expect, test, type Page } from '@playwright/test'
+import type { CurrentRead, Me, Session } from '../src/api'
+
+const LONG_WORD = 'm'.repeat(200)
+const LONG_NAME = 'm'.repeat(60) // the longest name signup accepts
+
+const me: Me = { id: 1, displayName: 'Reader', email: 'reader@example.com', dailyPageGoal: 20, demo: false }
+
+const read: CurrentRead = {
+  myBookId: 1,
+  status: 'READING',
+  startingPage: 0,
+  book: {
+    title: 'A Short Title',
+    authors: 'An Author',
+    publishedDate: '2020-01-01',
+    genre: 'Fantasy',
+    format: 'Paperback',
+    isbn: '9780000000000',
+    asin: null,
+    averageRating: 4.2,
+    pageCount: 300,
+  },
+}
+
+const session: Session = {
+  id: 1,
+  localDate: '2026-01-01',
+  loggedAt: '2026-01-01T12:00:00Z',
+  pagesRead: 20,
+  goalPages: 20,
+  pulledForward: 'The plot',
+  dragged: 'Nothing',
+}
+
+type Data = { me: Me; read: CurrentRead; session: Session }
+
+// Each case makes one field long, so the name of a failing test says which place broke
+const cases: { name: string; longText: string; data: Data }[] = [
+  { name: 'reflection', longText: LONG_WORD, data: { me, read, session: { ...session, pulledForward: LONG_WORD } } },
+  { name: 'book title', longText: LONG_WORD, data: { me, read: { ...read, book: { ...read.book, title: LONG_WORD } }, session } },
+  { name: 'author line', longText: LONG_WORD, data: { me, read: { ...read, book: { ...read.book, authors: LONG_WORD } }, session } },
+  { name: 'display name', longText: LONG_NAME, data: { me: { ...me, displayName: LONG_NAME }, read, session } },
+]
+
+/** Answers the API calls the page makes, so no backend is needed. */
+async function cannedApi(page: Page, data: Data) {
+  const answers: Record<string, unknown> = {
+    '/api/auth/me': data.me,
+    '/api/me/current-read': data.read,
+    '/api/me/goal': { dailyPageGoal: data.me.dailyPageGoal },
+    '/api/books/sessions': [data.session],
+  }
+  await page.route('**/*', (route) => {
+    const { hostname, pathname } = new URL(route.request().url())
+    if (hostname !== '127.0.0.1') return route.abort() // web fonts: don't depend on the network
+    if (pathname in answers) return route.fulfill({ json: answers[pathname] })
+    // `vite preview` also uses the dev proxy, so any other API call would reach a backend running on this machine
+    if (pathname.startsWith('/api')) return route.abort()
+    return route.continue()
+  })
+}
+
+for (const width of [375, 1024]) {
+  test.describe(`${width}px wide`, () => {
+    test.use({ viewport: { width, height: 800 } })
+
+    for (const { name, longText, data } of cases) {
+      test(`a long ${name} does not stretch the page`, async ({ page }) => {
+        await cannedApi(page, data)
+        await page.goto('/')
+
+        // The reflections appear after the last API answer, so the page is complete from here on
+        await expect(page.getByRole('heading', { name: 'Reflections' })).toBeVisible()
+        await expect(page.getByText(longText)).toBeVisible()
+
+        const pageWidth = await page.evaluate(() => document.documentElement.scrollWidth)
+        expect(pageWidth, 'page width in px').toBeLessThanOrEqual(width)
+      })
+    }
+  })
+}
