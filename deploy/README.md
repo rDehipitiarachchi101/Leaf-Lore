@@ -60,7 +60,9 @@ An outside service requests `https://DOMAIN/api/health` every few minutes and em
   the whole server is down, nothing answers. The service counts all of these as down.
 - It is the only `/api` route besides `/api/auth/*` that works without logging in, and it never says why
   something is down. For that, read the backend's log on the server.
-- The app checks the database itself every 5 seconds, and the address only reports the latest result. So
+- The app checks the database itself every 5 seconds, on a connection of its own, and the address only
+  reports the latest result. It says whether Postgres accepts a new connection and answers, not whether the app has a
+  free one. So
   GET and HEAD requests to it never reach Postgres, however many there are and whatever cookies they
   carry. Any other method is refused, but only after its session cookie, if it has one, is looked up there.
 
