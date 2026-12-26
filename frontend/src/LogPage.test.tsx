@@ -138,6 +138,7 @@ describe('the log form', () => {
     expect(input.required).toBe(true)
     expect(input.min).toBe('1')
     expect(input.max).toBe('2000')
+    expect(input.getAttribute('inputmode')).toBe('numeric') // the digits-only keypad on a phone
     for (const area of [pulled(page), dragged(page)]) {
       expect(area.required).toBe(true)
       // jsdom never reports tooLong, so check the limit itself
