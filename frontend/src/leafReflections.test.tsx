@@ -94,11 +94,11 @@ describe('Cluster', () => {
     expect(leaves(page).map(isOpen)).toEqual([false, true])
   })
 
-  it('exposes each leaf as a named, focusable button', () => {
+  it('exposes each leaf as a named button, with one Tab stop on the newest', () => {
     const svg = page.querySelector('svg')!
     expect(svg.getAttribute('role')).toBe('group')
     expect(svg.getAttribute('aria-label')).toBe('2 reading sessions on this book')
-    expect(leaves(page).map((l) => l.getAttribute('tabindex'))).toEqual(['0', '0'])
+    expect(leaves(page).map((l) => l.getAttribute('tabindex'))).toEqual(['-1', '0'])
     expect(leaves(page).map(titleOf)).toEqual(['2026-12-01: 12 of 20 pages', '2026-12-02: 31 of 25 pages'])
   })
 
@@ -111,6 +111,31 @@ describe('Cluster', () => {
 
     press(leaf(page, second), 'keyup', 'Tab')
     expect(notes(page)).toEqual([expect.stringContaining(second.pulledForward)])
+  })
+
+  it('walks the leaves with the arrow keys, Home and End, showing each reflection', () => {
+    act(() => leaf(page, second).focus())
+    for (const [key, to] of [
+      ['ArrowLeft', first], ['ArrowLeft', first], ['ArrowRight', second], ['ArrowRight', second],
+      ['ArrowUp', first], ['ArrowDown', second], ['Home', first], ['End', second],
+    ] as const) {
+      expect(press(document.activeElement!, 'keydown', key).defaultPrevented).toBe(true)
+      expect(document.activeElement).toBe(leaf(page, to))
+      expect(leaf(page, to).getAttribute('tabindex')).toBe('0')
+      expect(leaves(page).filter((l) => l.getAttribute('tabindex') === '0')).toHaveLength(1)
+      expect(notes(page)).toEqual([expect.stringContaining(to.pulledForward)])
+    }
+  })
+
+  it.each(['altKey', 'ctrlKey', 'metaKey'])('leaves browser shortcuts with %s alone', (modifier) => {
+    act(() => leaf(page, second).focus())
+    expect(press(leaf(page, second), 'keydown', 'ArrowLeft', { [modifier]: true }).defaultPrevented).toBe(false)
+    expect(document.activeElement).toBe(leaf(page, second))
+  })
+
+  it('moves the Tab stop to the tapped leaf', () => {
+    tap(leaf(page, first))
+    expect(leaves(page).map((l) => l.getAttribute('tabindex'))).toEqual(['0', '-1'])
   })
 
   it('stays open when a click focuses the leaf first', () => {

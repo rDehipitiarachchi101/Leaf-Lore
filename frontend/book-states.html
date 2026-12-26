@@ -1,0 +1,21 @@
+<!doctype html>
+<!-- Dev only: the real app on fixture data. The production build starts from index.html and never includes this. -->
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600&family=Karla:wght@400;600&display=swap" rel="stylesheet" />
+    <title>Book states · Leaf &amp; Lore</title>
+    <script>
+      try { var choice = localStorage.getItem('leaflore-theme') } catch (e) {}
+      var dark = choice === 'dark' || (choice !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches)
+      document.documentElement.dataset.theme = dark ? 'dark' : 'light'
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/dev/bookStates.tsx"></script>
+  </body>
+</html>

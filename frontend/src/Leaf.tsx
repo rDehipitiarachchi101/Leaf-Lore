@@ -1,6 +1,7 @@
 import type { KeyboardEvent } from 'react'
 import type { Session } from './api'
 import { OAK_HALF, OAK_VEINS } from './leafShape'
+import { pages } from './pages'
 
 type LeafProps = {
   session: Session
@@ -8,6 +9,7 @@ type LeafProps = {
   y: number
   isToday: boolean
   open: boolean // this leaf's reflection is showing
+  tabStop: boolean // Tab lands on this leaf; Cluster's arrow keys reach the others
   onToggle: () => void
   onShow: () => void
 }
@@ -22,7 +24,7 @@ type LeafProps = {
  *
  * SVG can't contain a real <button>, so the group takes the role and handles the keys a button would.
  */
-export function Leaf({ session, x, y, isToday, open, onToggle, onShow }: LeafProps) {
+export function Leaf({ session, x, y, isToday, open, tabStop, onToggle, onShow }: LeafProps) {
   const ratio = Math.min(session.pagesRead / session.goalPages, 1)
   const met = session.pagesRead >= session.goalPages
   const scale = 0.55 + 0.45 * ratio
@@ -53,13 +55,13 @@ export function Leaf({ session, x, y, isToday, open, onToggle, onShow }: LeafPro
       className="leaf-button"
       transform={`translate(${x} ${y})`}
       role="button"
-      tabIndex={0}
+      tabIndex={tabStop ? 0 : -1}
       aria-expanded={open}
       onClick={onToggle}
       onKeyDown={handleKeyDown}
       onKeyUp={handleKeyUp}
     >
-      <title>{`${session.localDate}: ${session.pagesRead} of ${session.goalPages} pages`}</title>
+      <title>{`${session.localDate}: ${session.pagesRead} of ${pages(session.goalPages)}`}</title>
       <g
         opacity={opacity}
         className={['leaf', isToday && 'leaf--today', !met && 'leaf--short'].filter(Boolean).join(' ')}

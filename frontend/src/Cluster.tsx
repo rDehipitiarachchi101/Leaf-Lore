@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react'
 import type { Session } from './api'
 import { GlassCord } from './GlassCord'
 import { Leaf } from './Leaf'
@@ -13,6 +13,9 @@ const PAD = 52 // room for a full-size leaf and its shadow around the outermost 
 export function Cluster({ sessions, today }: { sessions: Session[]; today: string }) {
   // The id, not the session: the list is re-fetched after each new sitting
   const [openId, setOpenId] = useState<number | null>(null)
+  // One Tab stop for the whole cluster, or a year of sittings is 365 of them. It starts on the newest leaf
+  const [lastUsedId, setLastUsedId] = useState<number | null>(null)
+  const tabStopId = lastUsedId ?? sessions.at(-1)?.id
   const openSession = sessions.find((s) => s.id === openId)
 
   // On the document, because focus may have left the leaf by the time Escape is pressed
@@ -23,6 +26,22 @@ export function Cluster({ sessions, today }: { sessions: Session[]; today: strin
     document.addEventListener('keydown', closeOnEscape)
     return () => document.removeEventListener('keydown', closeOnEscape)
   }, [])
+
+  /** Arrow keys walk the leaves in reading order; Home and End jump to the oldest and newest. */
+  function moveFocus(e: ReactKeyboardEvent<SVGSVGElement>) {
+    if (e.altKey || e.ctrlKey || e.metaKey) return
+    const leaves = [...e.currentTarget.querySelectorAll<SVGGElement>('.leaf-button')]
+    const from = leaves.findIndex((l) => l === e.target)
+    const steps: Record<string, number> = {
+      ArrowRight: from + 1, ArrowDown: from + 1, ArrowLeft: from - 1, ArrowUp: from - 1, Home: 0, End: leaves.length - 1,
+    }
+    if (from === -1 || !(e.key in steps)) return
+    e.preventDefault() // these keys would scroll the page
+    const to = Math.max(0, Math.min(steps[e.key], leaves.length - 1))
+    leaves[to].focus()
+    setLastUsedId(sessions[to].id)
+    setOpenId(sessions[to].id)
+  }
 
   const placed = sessions.map((s, i) => ({ s, ...leafPosition(i, SPACING) }))
 
@@ -41,9 +60,10 @@ export function Cluster({ sessions, today }: { sessions: Session[]; today: strin
         viewBox={`${minX} ${minY} ${width} ${height}`}
         role="group"
         aria-label={`${sessions.length} reading session${sessions.length === 1 ? '' : 's'} on this book`}
+        onKeyDown={moveFocus}
       >
         {/* The branch: one twig out to each leaf, lit and shadowed as one piece of wood */}
-        <g filter="url(#relief)">
+        <g filter={placed.length < 3 ? 'url(#relief-small)' : 'url(#relief)'}>
           {placed.map(({ s, x, y }, i) => (
             <Twig key={s.id} x={x} y={y} bend={i % 2 === 0 ? 1 : -1} />
           ))}
@@ -57,7 +77,11 @@ export function Cluster({ sessions, today }: { sessions: Session[]; today: strin
             y={y}
             isToday={s.localDate === today}
             open={s.id === openId}
-            onToggle={() => setOpenId((id) => (id === s.id ? null : s.id))}
+            tabStop={s.id === tabStopId}
+            onToggle={() => {
+              setLastUsedId(s.id)
+              setOpenId((id) => (id === s.id ? null : s.id))
+            }}
             onShow={() => setOpenId(s.id)}
           />
         ))}
