@@ -13,10 +13,11 @@
  * The original colors are multiplied by that light, so the shape keeps its own color.
  * Apply it to an UNROTATED group: a filter works in its element's coordinates,
  * so on a rotated leaf the light would rotate with it.
+ * `margin` is the room around the shape, in percent of its size; a shadow that reaches past it is cut off straight.
  */
-function Relief({ id, shadowX, shadowY, shadowBlur }: { id: string; shadowX: number; shadowY: number; shadowBlur: number }) {
+function Relief({ id, shadowX, shadowY, shadowBlur, margin = 30 }: { id: string; shadowX: number; shadowY: number; shadowBlur: number; margin?: number }) {
   return (
-    <filter id={id} x="-30%" y="-30%" width="160%" height="160%" colorInterpolationFilters="sRGB">
+    <filter id={id} x={`${-margin}%`} y={`${-margin}%`} width={`${100 + 2 * margin}%`} height={`${100 + 2 * margin}%`} colorInterpolationFilters="sRGB">
       {/* Height map */}
       <feGaussianBlur in="SourceAlpha" stdDeviation="2" result="dome" />
       <feColorMatrix in="SourceGraphic" type="luminanceToAlpha" result="brightness" />
@@ -59,10 +60,12 @@ export function Defs() {
     <svg width="0" height="0" aria-hidden="true" style={{ position: 'absolute' }}>
       <defs>
         <Relief id="relief" shadowX={1.6} shadowY={2.6} shadowBlur={0.8} />
-        <Relief id="relief-lifted" shadowX={3.2} shadowY={5.2} shadowBlur={1.6} />
+        {/* A lone knot is so small that its shadow needs far more room, relative to its size */}
+        <Relief id="relief-small" shadowX={1.6} shadowY={2.6} shadowBlur={0.8} margin={80} />
+        <Relief id="relief-lifted" shadowX={3.2} shadowY={5.2} shadowBlur={1.6} margin={80} />
 
         {/* Glass casts a lighter, softer shadow than leaves */}
-        <filter id="glass-shadow" x="-10%" y="-10%" width="125%" height="125%">
+        <filter id="glass-shadow" x="-20%" y="-20%" width="170%" height="170%">
           <feGaussianBlur in="SourceAlpha" stdDeviation="0.9" />
           <feOffset dx="1.4" dy="2.2" result="shadowShape" />
           <feFlood className="glass-shadow" />

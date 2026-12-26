@@ -1,10 +1,17 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { flushSync } from 'react-dom'
 import { ApiError, getCurrentRead, getGoal, getSessions, localToday, logSession, type CurrentRead, type Me, type Session } from './api'
+import { BookTitle } from './BookTitle'
 import { Cluster } from './Cluster'
 import { DemoNote } from './DemoNote'
 import { FoilText } from './FoilText'
+import { pages } from './pages'
 import { SessionEntry } from './SessionEntry'
 import { ThemePicker } from './ThemePicker'
+
+// The list starts with the newest few: a year of sittings would make the page tens of thousands of pixels tall
+const FIRST_REFLECTIONS = 10
+const MORE_REFLECTIONS = 20
 
 export function LogPage({ me, onLogout }: { me: Me; onLogout: () => void }) {
   const [currentRead, setCurrentRead] = useState<CurrentRead | null>(null)
@@ -18,6 +25,8 @@ export function LogPage({ me, onLogout }: { me: Me; onLogout: () => void }) {
   const [dragged, setDragged] = useState('')
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
+  const [reflectionsShown, setReflectionsShown] = useState(FIRST_REFLECTIONS)
+  const reflections = useRef<HTMLOListElement>(null)
 
   const today = localToday()
 
@@ -55,6 +64,14 @@ export function LogPage({ me, onLogout }: { me: Me; onLogout: () => void }) {
     }
   }
 
+  function showMoreReflections() {
+    flushSync(() => setReflectionsShown(reflectionsShown + MORE_REFLECTIONS)) // now, so the new entries exist below
+    // The last click removes the button: move the keyboard to the first new entry instead of losing its place
+    if (reflectionsShown + MORE_REFLECTIONS >= sessions.length) {
+      reflections.current?.querySelectorAll('li')[reflectionsShown]?.focus()
+    }
+  }
+
   const topBar = (
     <nav className="topbar">
       <FoilText className="foil-text--small">Leaf & Lore</FoilText>
@@ -84,7 +101,23 @@ export function LogPage({ me, onLogout }: { me: Me; onLogout: () => void }) {
   if (!currentRead || goal === null) return <main className="page">{topBar}<p className="muted">Loading…</p></main>
 
   const { book } = currentRead
-  const currentPage = currentRead.startingPage + sessions.reduce((sum, s) => sum + s.pagesRead, 0)
+  const totalRead = sessions.reduce((sum, s) => sum + s.pagesRead, 0)
+  const currentPage = currentRead.startingPage + totalRead
+  const progress =
+    book.pageCount === null
+      ? `Page ${currentPage}`
+      : currentPage > book.pageCount && totalRead > 0
+        ? `${pages(totalRead)} read` // editions differ in length, so this is allowed, but "Page 331 of 312" is nonsense
+        : `Page ${currentPage}${currentPage > book.pageCount ? '' : ` of ${book.pageCount}`}`
+  const facts = [
+    ['Genre', book.genre],
+    ['Format', book.format],
+    ['Published', book.publishedDate],
+    ['Avg rating', book.averageRating],
+    ['ISBN', book.isbn],
+    ['ASIN', book.asin],
+  ].filter(([, value]) => value !== null && String(value).trim() !== '')
+  const reflectionsLeft = sessions.length - reflectionsShown
 
   return (
     <main className="page">
@@ -92,17 +125,14 @@ export function LogPage({ me, onLogout }: { me: Me; onLogout: () => void }) {
       <header className="book card">
         <div>
           <p className="eyebrow">Current read</p>
-          <h1>{book.title}</h1>
-          <p className="book__byline">{book.authors}</p>
-          <p className="muted book__progress">Page {currentPage} of {book.pageCount ?? '?'} · Daily goal {goal} pages</p>
+          <BookTitle title={book.title} />
+          <p className="book__byline">{book.authors.trim() || 'Unknown author'}</p>
+          <p className="muted book__progress">{progress} · Daily goal {pages(goal)}</p>
         </div>
         <dl className="facts">
-          <div><dt>Genre</dt><dd>{book.genre ?? '—'}</dd></div>
-          <div><dt>Format</dt><dd>{book.format ?? '—'}</dd></div>
-          <div><dt>Published</dt><dd>{book.publishedDate ?? '—'}</dd></div>
-          <div><dt>Avg rating</dt><dd>{book.averageRating ?? '—'}</dd></div>
-          <div><dt>ISBN</dt><dd>{book.isbn ?? '—'}</dd></div>
-          <div><dt>ASIN</dt><dd>{book.asin ?? '—'}</dd></div>
+          {facts.map(([name, value]) => (
+            <div key={name}><dt>{name}</dt><dd>{value}</dd></div>
+          ))}
         </dl>
       </header>
 
@@ -145,13 +175,18 @@ export function LogPage({ me, onLogout }: { me: Me; onLogout: () => void }) {
       {sessions.length > 0 && (
         <section className="card">
           <h2>Reflections</h2>
-          <ol className="entries">
-            {[...sessions].reverse().map((s) => (
-              <li key={s.id}>
+          <ol className="entries" ref={reflections}>
+            {[...sessions].reverse().slice(0, reflectionsShown).map((s) => (
+              <li key={s.id} tabIndex={-1}>
                 <SessionEntry session={s} />
               </li>
             ))}
           </ol>
+          {reflectionsLeft > 0 && (
+            <button onClick={showMoreReflections}>
+              Show more ({reflectionsLeft} left)
+            </button>
+          )}
         </section>
       )}
     </main>
