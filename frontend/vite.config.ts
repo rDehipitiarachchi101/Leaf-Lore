@@ -9,6 +9,8 @@ export default defineConfig({
     proxy: { '/api': 'http://localhost:8080' },
   },
   test: {
+    // browser-tests/ belongs to Playwright (npm run test:browser)
+    include: ['src/**/*.test.{ts,tsx}'],
     // Plain Node by default; files that need a DOM opt in with a @vitest-environment jsdom comment.
     environment: 'node',
     // Give tests the real stylesheet (tapStyles.test.ts reads it); Vitest hands out empty CSS otherwise

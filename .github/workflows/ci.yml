@@ -95,3 +95,7 @@ jobs:
       # tsc -b type-checks first, so type errors fail CI; then vite builds the production bundle
       - name: Type-check and build
         run: npm run build
+
+      # Playwright, in the Chrome that comes with the runner: long text must not stretch the page
+      - name: Browser layout test
+        run: npm run test:browser

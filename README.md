@@ -34,9 +34,12 @@ Open http://localhost:5173 and pick the demo garden to try it without an account
 
 ```
 cd backend && ./mvnw test
+cd frontend && npm test
+cd frontend && npm run test:browser
 ```
 
-Docker has to be running, since the tests use a real Postgres database.
+Run each line from the repo root. Docker has to be running for the backend tests, since they use a real Postgres
+database. The browser test checks the page layout and needs Google Chrome installed.
 
 ## Secret scan
 
