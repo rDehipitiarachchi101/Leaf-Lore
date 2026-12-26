@@ -86,7 +86,7 @@ export function LoginPage({ onLoggedIn }: { onLoggedIn: (me: Me) => void }) {
           {mode === 'signup' && (
             <label>
               Daily goal (pages)
-              <input type="number" required min={1} max={1000} value={goal} onChange={(e) => setGoal(e.target.value)} />
+              <input type="number" inputMode="numeric" required min={1} max={1000} value={goal} onChange={(e) => setGoal(e.target.value)} />
             </label>
           )}
           <button className="primary" type="submit" disabled={busy}>

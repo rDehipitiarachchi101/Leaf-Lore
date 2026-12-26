@@ -146,7 +146,7 @@ export function LogPage({ me, onLogout }: { me: Me; onLogout: () => void }) {
             <form className="log" onSubmit={handleSubmit}>
               <label>
                 Pages read this sitting
-                <input type="number" min={1} max={2000} required value={pagesRead} onChange={(e) => setPagesRead(e.target.value)} />
+                <input type="number" inputMode="numeric" min={1} max={2000} required value={pagesRead} onChange={(e) => setPagesRead(e.target.value)} />
               </label>
               <label>
                 What pulled you forward?

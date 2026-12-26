@@ -5,6 +5,9 @@
  */
 export type ThemeChoice = 'system' | 'light' | 'dark'
 
+/** The phone browser's bar matches the top of the page: --ground in index.css, and the same two in index.html. */
+export const BAR_COLOR = { light: '#e6dfd1', dark: '#0d1916' }
+
 const STORAGE_KEY = 'leaflore-theme'
 const darkQuery = () => window.matchMedia('(prefers-color-scheme: dark)')
 
@@ -29,7 +32,9 @@ export function saveThemeChoice(choice: ThemeChoice) {
 
 export function applyThemeChoice(choice: ThemeChoice) {
   const dark = choice === 'dark' || (choice === 'system' && darkQuery().matches)
-  document.documentElement.dataset.theme = dark ? 'dark' : 'light'
+  const theme = dark ? 'dark' : 'light'
+  document.documentElement.dataset.theme = theme
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', BAR_COLOR[theme])
 }
 
 /** Re-apply when the OS setting flips (only matters while the choice is "system"). */
