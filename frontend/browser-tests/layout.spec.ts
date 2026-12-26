@@ -38,8 +38,9 @@ const session: Session = {
 type Data = { me: Me; read: CurrentRead; session: Session }
 
 // Each case makes one field long, so the name of a failing test says which place broke
-const cases: { name: string; longText: string; data: Data }[] = [
-  { name: 'reflection', longText: LONG_WORD, data: { me, read, session: { ...session, pulledForward: LONG_WORD } } },
+// inNote: the long text is also shown in the note that opens when its leaf is tapped
+const cases: { name: string; longText: string; data: Data; inNote?: boolean }[] = [
+  { name: 'reflection', longText: LONG_WORD, inNote: true, data: { me, read, session: { ...session, pulledForward: LONG_WORD } } },
   { name: 'book title', longText: LONG_WORD, data: { me, read: { ...read, book: { ...read.book, title: LONG_WORD } }, session } },
   { name: 'author line', longText: LONG_WORD, data: { me, read: { ...read, book: { ...read.book, authors: LONG_WORD } }, session } },
   { name: 'display name', longText: LONG_NAME, data: { me: { ...me, displayName: LONG_NAME }, read, session } },
@@ -67,7 +68,7 @@ for (const width of [375, 1024]) {
   test.describe(`${width}px wide`, () => {
     test.use({ viewport: { width, height: 800 } })
 
-    for (const { name, longText, data } of cases) {
+    for (const { name, longText, data, inNote } of cases) {
       test(`a long ${name} does not stretch the page`, async ({ page }) => {
         await cannedApi(page, data)
         await page.goto('/')
@@ -76,8 +77,15 @@ for (const width of [375, 1024]) {
         await expect(page.getByRole('heading', { name: 'Reflections' })).toBeVisible()
         await expect(page.getByText(longText)).toBeVisible()
 
-        const pageWidth = await page.evaluate(() => document.documentElement.scrollWidth)
-        expect(pageWidth, 'page width in px').toBeLessThanOrEqual(width)
+        const pageWidth = () => page.evaluate(() => document.documentElement.scrollWidth)
+        expect(await pageWidth(), 'page width in px').toBeLessThanOrEqual(width)
+
+        if (inNote) {
+          await page.getByRole('button', { name: data.session.localDate }).click()
+          // The Reflections list shows the same text, so look only inside the note
+          await expect(page.locator('.leaf-note').getByText(longText)).toBeVisible()
+          expect(await pageWidth(), 'page width in px with the note open').toBeLessThanOrEqual(width)
+        }
       })
     }
   })
