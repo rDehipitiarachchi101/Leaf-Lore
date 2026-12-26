@@ -63,6 +63,17 @@
 
 * { box-sizing: border-box; }
 
+/* No gray flash on tap: every control has its own :active style instead */
+html { -webkit-tap-highlight-color: transparent; }
+
+/* Controls: no wait for a double tap, and a long press doesn't select the label */
+button, .theme-picker label, .leaf-button {
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
 body {
   margin: 0;
   min-height: 100vh;
@@ -152,8 +163,14 @@ button {
   color: var(--ink);
   cursor: pointer;
   justify-self: start;
+  transition: transform 100ms ease-out, background-color 100ms ease-out;
 }
-button:hover:not(:disabled) { border-color: var(--ink-muted); }
+/* Pressing is instant, so even a quick tap shows; letting go eases back */
+button:active:not(:disabled) {
+  transform: scale(0.97);
+  background: color-mix(in srgb, var(--ink) 16%, transparent);
+  transition-duration: 0s;
+}
 button:disabled { opacity: 0.5; cursor: default; }
 button.primary {
   background: var(--ink);
@@ -161,8 +178,20 @@ button.primary {
   border-color: var(--ink);
   box-shadow: 0 3px 8px -3px rgba(var(--shadow-rgb), var(--shadow-strength));
 }
+button.primary:active:not(:disabled) { background: color-mix(in srgb, var(--ink) 82%, var(--paper)); }
 button.link { border: 0; padding: 6px 0; color: var(--ink-muted); }
-button.link:hover:not(:disabled) { color: var(--ink); }
+button.link:active:not(:disabled), button.tab:active:not(:disabled) { background: transparent; color: var(--ink); }
+/* Already in the bright color, so a press dims it instead */
+button.tab--active:active { opacity: 0.6; }
+@media (prefers-reduced-motion: reduce) {
+  button:active:not(:disabled) { transform: none; }
+}
+
+/* Every :hover rule lives here. A touch screen keeps :hover on after a tap until the next tap elsewhere */
+@media (hover: hover) and (pointer: fine) {
+  button:hover:not(:disabled, .tab--active) { border-color: var(--ink-muted); }
+  button.link:hover:not(:disabled) { color: var(--ink); }
+}
 
 /* Gold foil wordmark */
 .foil-text { display: block; width: min(100%, 420px); height: auto; overflow: visible; }
@@ -178,7 +207,9 @@ button.link:hover:not(:disabled) { color: var(--ink); }
 .theme-picker legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .theme-picker label { cursor: pointer; padding: 4px 0; border-bottom: 1px solid transparent; color: var(--ink-muted); display: inline; }
 .theme-picker input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.theme-picker label:active { color: var(--ink); }
 .theme-picker label:has(input:checked) { color: var(--ink); border-bottom-color: var(--gold); }
+.theme-picker label:has(input:checked):active { opacity: 0.6; }
 .theme-picker label:has(input:focus-visible) { outline: 1px solid var(--gold); outline-offset: 3px; }
 
 /* Top bar */
@@ -241,6 +272,7 @@ button.link:hover:not(:disabled) { color: var(--ink); }
 .leaf-button { cursor: pointer; outline: none; }
 .leaf-button__ring { fill: none; stroke: none; stroke-width: 1.5; vector-effect: non-scaling-stroke; pointer-events: none; }
 .leaf-button[aria-expanded='true'] .leaf-button__ring { stroke: var(--gold); }
+.leaf-button:active .leaf-button__ring { stroke: var(--gold); stroke-width: 3; }
 .leaf-button:focus-visible .leaf-button__ring { stroke: var(--gold); stroke-width: 3; }
 /* The open leaf's reflection, under the cluster */
 .leaf-note { border-top: 1px solid var(--rule); padding-top: 16px; display: grid; gap: 6px; overflow-wrap: anywhere; }
@@ -297,4 +329,13 @@ button.link:hover:not(:disabled) { color: var(--ink); }
 
 @media (prefers-reduced-motion: reduce) {
   .plant-shadow--top, .plant-shadow--bottom { animation: none; }
+}
+
+/* Fingers need about 44px. Last in the file, so it wins over the sizes above */
+@media (pointer: coarse) {
+  button { min-height: 44px; }
+  .theme-picker { gap: 8px; }
+  .theme-picker label { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; border-bottom: 0; }
+  /* The border would sit at the bottom of the taller box, away from the word */
+  .theme-picker label:has(input:checked) { text-decoration: underline var(--gold) 1px; text-underline-offset: 7px; }
 }

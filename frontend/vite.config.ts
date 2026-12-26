@@ -10,8 +10,10 @@ export default defineConfig({
   },
   test: {
     // Plain Node by default; files that need a DOM opt in with a @vitest-environment jsdom comment.
-    // Undo spies and stubbed globals after every test so one test can't leak into the next.
     environment: 'node',
+    // Give tests the real stylesheet (tapStyles.test.ts reads it); Vitest hands out empty CSS otherwise
+    css: true,
+    // Undo spies and stubbed globals after every test so one test can't leak into the next.
     restoreMocks: true,
     unstubGlobals: true,
   },
