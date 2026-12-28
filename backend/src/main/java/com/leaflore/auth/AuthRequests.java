@@ -1,5 +1,6 @@
 package com.leaflore.auth;
 
+import com.leaflore.web.NoNulCharacter;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.NotBlank;
@@ -13,7 +14,7 @@ final class AuthRequests {
 	}
 
 	record SignupRequest(
-			@NotBlank @Size(max = 60) String displayName,
+			@NotBlank @Size(max = 60) @NoNulCharacter String displayName,
 			@NotBlank @Email @Size(max = 254) String email,
 			@NotNull @Size(min = 12, max = 128) String password,
 			@NotNull @Positive @Max(1000) Integer dailyPageGoal) {
