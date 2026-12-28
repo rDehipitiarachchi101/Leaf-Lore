@@ -2,6 +2,7 @@ package com.leaflore.session;
 
 import java.util.List;
 
+import com.leaflore.web.NoNulCharacter;
 import jakarta.validation.Valid;
 
 import org.springframework.http.HttpStatus;
@@ -30,8 +31,8 @@ class SessionController {
 
 	/** The reader's sessions for one book, oldest first: one leaf each. */
 	@GetMapping("/api/books/sessions")
-	List<SessionView> sessionsForBook(@RequestParam(required = false) String isbn,
-			@RequestParam(required = false) String asin) {
+	List<SessionView> sessionsForBook(@RequestParam(required = false) @NoNulCharacter String isbn,
+			@RequestParam(required = false) @NoNulCharacter String asin) {
 		return sessionService.sessionsForBook(isbn, asin);
 	}
 
