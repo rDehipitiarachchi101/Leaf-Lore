@@ -12,8 +12,10 @@ import com.leaflore.user.CurrentUser;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
+import org.hibernate.exception.ConstraintViolationException;
 
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -46,6 +48,9 @@ class AuthController {
 	 * bytes, not characters: accented letters take 2 bytes and most emoji take 4.
 	 */
 	static final int MAX_PASSWORD_BYTES = 72;
+
+	/** The unique index on app_user's email (Flyway V3). */
+	private static final String EMAIL_INDEX = "app_user_email_lower_idx";
 
 	/** Anyone can start a demo session, so an idle one is dropped long before the normal 14 days. */
 	private static final Duration DEMO_SESSION_TIMEOUT = Duration.ofHours(2);
@@ -106,10 +111,21 @@ class AuthController {
 		}
 		String email = Emails.normalize(request.email());
 		if (users.existsByEmail(email)) {
-			throw new ResponseStatusException(HttpStatus.CONFLICT, "An account with that email already exists");
+			throw emailTaken();
 		}
-		AppUser user = users.save(new AppUser(request.displayName().strip(), email,
-				passwordEncoder.encode(request.password()), request.dailyPageGoal()));
+		AppUser user = new AppUser(request.displayName().strip(), email, passwordEncoder.encode(request.password()),
+				request.dailyPageGoal());
+		try {
+			user = users.save(user);
+		}
+		catch (DataIntegrityViolationException e) {
+			// Another signup for this email got in after the check above
+			if (e.getCause() instanceof ConstraintViolationException violation
+					&& EMAIL_INDEX.equals(violation.getConstraintName())) {
+				throw emailTaken();
+			}
+			throw e;
+		}
 		startSession(AppUserDetails.from(user), sessionTimeout, http, response);
 		return toView(user);
 	}
@@ -158,6 +174,10 @@ class AuthController {
 	@ResponseStatus(HttpStatus.NO_CONTENT)
 	void csrf(CsrfToken token) {
 		token.getToken(); // reading the deferred token makes Spring write the cookie
+	}
+
+	private static ResponseStatusException emailTaken() {
+		return new ResponseStatusException(HttpStatus.CONFLICT, "An account with that email already exists");
 	}
 
 	private void startSession(AppUserDetails principal, Duration timeout, HttpServletRequest http,
