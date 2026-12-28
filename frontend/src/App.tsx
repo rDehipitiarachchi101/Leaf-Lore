@@ -30,7 +30,12 @@ export default function App() {
   }
 
   async function handleLogout() {
-    await logout().catch(() => undefined)
+    try {
+      await logout()
+    } catch (e) {
+      // The session may still be alive, so keep the garden open. LogoutButton shows the error
+      if (!isLoggedOut(e)) throw e
+    }
     setMe(null)
   }
 

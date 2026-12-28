@@ -10,6 +10,7 @@ import {
   click,
   deferred,
   fakeServer,
+  fill,
   flush,
   jsonResponse,
   render,
@@ -20,6 +21,8 @@ type Routes = Parameters<typeof fakeServer>[0]
 
 const ME = 'GET /api/auth/me'
 const READ = 'GET /api/me/current-read'
+const LOGOUT = 'POST /api/auth/logout'
+const LOGOUT_FAILED = "Couldn't log out. Please try again."
 
 const reader: Me = { id: 7, displayName: 'Ada', email: 'ada@example.com', dailyPageGoal: 20, demo: false }
 
@@ -40,6 +43,7 @@ const currentRead: CurrentRead = {
   },
 }
 
+const noContent = () => new Response(null, { status: 204 })
 const failWith = (status: number) => () => jsonResponse(status, { detail: 'boom' })
 const noNetwork = () => {
   throw new TypeError('Failed to fetch')
@@ -148,5 +152,89 @@ describe('checking the session when the app opens', () => {
 
     expect(server.sent(READ)).toHaveLength(1)
     expectLoginPage(page)
+  })
+})
+
+describe('logging out', () => {
+  it('shows the login page once the server has logged the reader out', async () => {
+    const server = fakeServer({ ...gardenRoutes(), [LOGOUT]: noContent })
+    const page = await renderApp()
+    await click(button(page, 'Log out'))
+    await flush()
+
+    expectLoginPage(page)
+    expect(server.sent(LOGOUT)).toHaveLength(1)
+  })
+
+  it.each([
+    ['the server answers 502', failWith(502)],
+    ['there is no network', noNetwork],
+  ])('keeps the garden and the typed reflection, and shows an error, when %s', async (_, answer) => {
+    const server = fakeServer({ ...gardenRoutes(), [LOGOUT]: answer })
+    const page = await renderApp()
+    await fill(byLabel(page, 'What dragged?'), 'my phone')
+    await click(button(page, 'Log out'))
+    await flush()
+
+    expect(server.sent(LOGOUT)).toHaveLength(1)
+    expectNoLoginPage(page)
+    expect(alertText(page)).toBe(LOGOUT_FAILED)
+    expect(page.textContent).toContain('The Overstory')
+    expect(byLabel(page, 'What dragged?').value).toBe('my phone')
+    expect(button(page, 'Log out').disabled).toBe(false)
+  })
+
+  it('logs out on a second press after the first one failed', async () => {
+    const routes: Routes = { ...gardenRoutes(), [LOGOUT]: failWith(502) }
+    const server = fakeServer(routes)
+    const page = await renderApp()
+    await click(button(page, 'Log out'))
+    await flush()
+    expect(alertText(page)).toBe(LOGOUT_FAILED)
+
+    routes[LOGOUT] = noContent
+    await click(button(page, 'Log out'))
+    await flush()
+    expectLoginPage(page)
+    expect(server.sent(LOGOUT)).toHaveLength(2)
+  })
+
+  it('counts a 401 as logged out', async () => {
+    const server = fakeServer({ ...gardenRoutes(), [LOGOUT]: failWith(401) })
+    const page = await renderApp()
+    await click(button(page, 'Log out'))
+    await flush()
+
+    expect(server.sent(LOGOUT)).toHaveLength(1)
+    expectLoginPage(page)
+  })
+
+  it('ignores a second press while the first is still being answered', async () => {
+    const answer = deferred<Response>()
+    const server = fakeServer({ ...gardenRoutes(), [LOGOUT]: answer })
+    const page = await renderApp()
+    await click(button(page, 'Log out'))
+    expect(button(page, 'Log out').disabled).toBe(true)
+
+    await click(button(page, 'Log out'))
+    expect(server.sent(LOGOUT)).toHaveLength(1)
+
+    answer.resolve(noContent())
+    await flush()
+    expectLoginPage(page)
+  })
+
+  it('shows a demo visitor the error beside the button they pressed, not in the top bar', async () => {
+    const server = fakeServer({ ...gardenRoutes({ ...reader, demo: true }), [LOGOUT]: failWith(502) })
+    const page = await renderApp()
+    const pressed = button(page, 'Log out and make your own garden')
+    await click(pressed)
+    await flush()
+
+    expect(server.sent(LOGOUT)).toHaveLength(1)
+    const alerts = page.querySelectorAll('[role="alert"]')
+    expect(alerts).toHaveLength(1)
+    expect(alerts[0].textContent).toBe(LOGOUT_FAILED)
+    expect(alerts[0].closest('.log')).toBe(pressed.closest('.log'))
   })
 })

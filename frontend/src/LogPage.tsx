@@ -5,6 +5,7 @@ import { BookTitle } from './BookTitle'
 import { Cluster } from './Cluster'
 import { DemoNote } from './DemoNote'
 import { FoilText } from './FoilText'
+import { LogoutButton } from './LogoutButton'
 import { pages } from './pages'
 import { SessionEntry } from './SessionEntry'
 import { ThemePicker } from './ThemePicker'
@@ -13,7 +14,7 @@ import { ThemePicker } from './ThemePicker'
 const FIRST_REFLECTIONS = 10
 const MORE_REFLECTIONS = 20
 
-export function LogPage({ me, onLogout }: { me: Me; onLogout: () => void }) {
+export function LogPage({ me, onLogout }: { me: Me; onLogout: () => void | Promise<void> }) {
   const [currentRead, setCurrentRead] = useState<CurrentRead | null>(null)
   const [goal, setGoal] = useState<number | null>(null)
   const [sessions, setSessions] = useState<Session[]>([])
@@ -81,7 +82,7 @@ export function LogPage({ me, onLogout }: { me: Me; onLogout: () => void }) {
           {me.displayName}
           {me.demo && ' · demo'}
         </span>
-        <button className="link" onClick={onLogout}>Log out</button>
+        <LogoutButton onLogout={onLogout}>Log out</LogoutButton>
       </span>
     </nav>
   )
