@@ -1,5 +1,5 @@
 # Build the React app into plain files
-FROM node:24-alpine AS build
+FROM node:26-alpine AS build
 WORKDIR /build
 COPY package.json package-lock.json ./
 RUN npm ci
