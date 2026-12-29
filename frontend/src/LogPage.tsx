@@ -65,13 +65,26 @@ export function LogPage({ me, onLogout }: { me: Me; onLogout: () => void | Promi
     setSaveError(null)
     try {
       await logSession({ pagesRead: Number(pagesRead), localDate: today, pulledForward, dragged })
+    } catch (err) {
+      // Without an answer the sitting may or may not be stored, so never resend it: let the reader check first.
+      // In a new tab, because reloading this one would lose what they typed
+      setSaveError(
+        err instanceof ApiError
+          ? err.message
+          : "The server didn't answer, so this sitting may already be saved. Before you try again, open Leaf & Lore in a new tab and check your reflections.",
+      )
+      setSaving(false)
+      return
+    }
+    // Saved, so clear the form now: if the re-read below fails, a full form would invite saving it twice
+    setPagesRead('')
+    setPulledForward('')
+    setDragged('')
+    try {
       // Re-fetch rather than appending locally: what's drawn is what the server stored
       setSessions(await getSessions(currentRead.book))
-      setPagesRead('')
-      setPulledForward('')
-      setDragged('')
-    } catch (err) {
-      setSaveError((err as Error).message)
+    } catch {
+      setSaveError("Your sitting is saved, but the page couldn't show it. Reload to see it.")
     } finally {
       setSaving(false)
     }

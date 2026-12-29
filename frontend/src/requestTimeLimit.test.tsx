@@ -19,6 +19,7 @@ const LOGOUT = 'POST /api/auth/logout'
 const READ = 'GET /api/me/current-read'
 const GOAL = 'GET /api/me/goal'
 const SESSIONS = 'GET /api/books/sessions'
+const SAVE = 'POST /api/me/current-read/sessions'
 
 const CANT_REACH = "Can't reach the server"
 
@@ -232,6 +233,50 @@ describe('logging out', () => {
     await pageShows(page, LOGOUT_FAILED)
     expect(button(page, 'Log out').disabled).toBe(false)
     expect(countOf(received, LOGOUT)).toBe(0)
+  })
+})
+
+describe('saving a sitting', () => {
+  const typed = (page: HTMLElement) =>
+    ['Pages read this sitting', 'What pulled you forward?', 'What dragged?'].map((label) => byLabel(page, label).value)
+
+  async function saveSitting(page: HTMLElement) {
+    await fill(byLabel(page, 'Pages read this sitting'), '12')
+    await fill(byLabel(page, 'What pulled you forward?'), 'quiet morning')
+    await fill(byLabel(page, 'What dragged?'), 'phone')
+    await click(button(page, 'Grow a leaf'))
+  }
+
+  it('says it may already be saved when no answer comes, and never resends it', async () => {
+    routes[SAVE] = never
+    const page = await openGarden()
+    await saveSitting(page)
+    await serverGets(SAVE)
+    expect(button(page, 'Growing…').disabled).toBe(true)
+
+    await timeUp()
+    await waitUntil('an error', () => alertText(page) !== null)
+    expect(alertText(page)).toContain('this sitting may already be saved')
+    expect(typed(page)).toEqual(['12', 'quiet morning', 'phone'])
+    expect(button(page, 'Grow a leaf').disabled).toBe(false)
+
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50))) // time for a resend to reach the server
+    expect(countOf(received, SAVE)).toBe(1)
+  })
+
+  it('says the sitting is saved when only reading the list back gets no answer', async () => {
+    routes[SAVE] = json(stored, 201)
+    const page = await openGarden()
+    routes[SESSIONS] = never
+    await saveSitting(page)
+    await serverGets(SESSIONS, 2)
+
+    await timeUp()
+    await waitUntil('an error', () => alertText(page) !== null)
+    expect(alertText(page)).toBe("Your sitting is saved, but the page couldn't show it. Reload to see it.")
+    expect(typed(page)).toEqual(['', '', ''])
+    expect(button(page, 'Grow a leaf').disabled).toBe(false)
+    expect(countOf(received, SAVE)).toBe(1)
   })
 })
 
