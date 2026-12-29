@@ -99,3 +99,19 @@ jobs:
       # Playwright, in the Chrome that comes with the runner: long text must not stretch the page
       - name: Browser layout test
         run: npm run test:browser
+
+  images:
+    name: Production images (Docker)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      # The same script as on deploy day, so a broken Dockerfile fails here first. Nothing is pushed.
+      - name: Build both images
+        run: deploy/build.sh
+
+      - name: Check that both images exist
+        run: |
+          tag=$(git rev-parse HEAD | cut -c1-12)
+          docker image inspect --format '{{.RepoTags}} {{.Size}}' "leaflore-backend:$tag" "leaflore-web:$tag"
