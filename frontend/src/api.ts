@@ -45,6 +45,10 @@ export type Me = {
   demo: boolean
 }
 
+/**
+ * The server answered with an error. Any other error from these calls means no complete answer came,
+ * so a write may still have happened.
+ */
 export class ApiError extends Error {
   readonly status: number
   constructor(status: number, message: string) {
@@ -56,6 +60,10 @@ export class ApiError extends Error {
 /** Fired whenever the server says we're not logged in, so the app can show the login screen. */
 export const UNAUTHORIZED_EVENT = 'leaflore:unauthorized'
 
+// Without a limit, a server that never answers leaves the page waiting forever. It is longer than the 10 s the
+// backend allows one database query, so a single stuck query still gets its own error back.
+const REQUEST_TIME_LIMIT_MS = 15_000
+
 /** Spring Security puts the CSRF token in a readable cookie; it must be echoed back in a header. */
 function csrfToken(): string | null {
   const match = document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]+)/)
@@ -63,28 +71,35 @@ function csrfToken(): string | null {
 }
 
 /** Make sure a CSRF cookie exists (logout clears it), fetching a fresh one if needed. */
-async function ensureCsrfToken(): Promise<string | null> {
-  if (!csrfToken()) await fetch('/api/auth/csrf', { credentials: 'same-origin' })
+async function ensureCsrfToken(signal: AbortSignal): Promise<string | null> {
+  if (!csrfToken()) await fetch('/api/auth/csrf', { credentials: 'same-origin', signal })
   return csrfToken()
 }
 
 async function request<T>(url: string, init: RequestInit = {}): Promise<T> {
-  const headers = new Headers(init.headers)
-  const method = (init.method ?? 'GET').toUpperCase()
-  if (method !== 'GET') {
-    const token = await ensureCsrfToken()
-    if (token) headers.set('X-XSRF-TOKEN', token)
-  }
-  const res = await fetch(url, { ...init, headers, credentials: 'same-origin' })
-  if (!res.ok) {
-    if (res.status === 401 && !url.startsWith('/api/auth/')) {
-      window.dispatchEvent(new Event(UNAUTHORIZED_EVENT))
+  // One limit for the whole call: the token, the wait for an answer and reading its body
+  const signal = AbortSignal.timeout(REQUEST_TIME_LIMIT_MS)
+  try {
+    const headers = new Headers(init.headers)
+    const method = (init.method ?? 'GET').toUpperCase()
+    if (method !== 'GET') {
+      const token = await ensureCsrfToken(signal)
+      if (token) headers.set('X-XSRF-TOKEN', token)
     }
-    const problem = await res.json().catch(() => null)
-    throw new ApiError(res.status, problem?.detail ?? `${res.status} ${res.statusText}`)
+    const res = await fetch(url, { ...init, headers, credentials: 'same-origin', signal })
+    if (!res.ok) {
+      if (res.status === 401 && !url.startsWith('/api/auth/')) {
+        window.dispatchEvent(new Event(UNAUTHORIZED_EVENT))
+      }
+      const problem = await res.json().catch(() => null)
+      throw new ApiError(res.status, problem?.detail ?? `${res.status} ${res.statusText}`)
+    }
+    if (res.status === 204) return undefined as T
+    return (await res.json()) as T // await here, so a body that stalls is caught below
+  } catch (e) {
+    if (e instanceof ApiError) throw e
+    throw new Error("Can't reach the server. Try again in a moment.", { cause: e })
   }
-  if (res.status === 204) return undefined as T
-  return res.json() as Promise<T>
 }
 
 const postJson = <T>(url: string, body?: unknown) =>

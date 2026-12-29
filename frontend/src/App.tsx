@@ -4,6 +4,7 @@ import { Backdrop } from './Backdrop'
 import { Defs } from './Defs'
 import { LoginPage } from './LoginPage'
 import { LogPage } from './LogPage'
+import { Unreachable } from './Unreachable'
 
 // undefined = still checking the session, null = logged out, 'unreachable' = couldn't find out
 type SessionState = Me | null | undefined | 'unreachable'
@@ -47,13 +48,7 @@ export default function App() {
         <main className="page"><p className="muted">Loading…</p></main>
       ) : me === 'unreachable' ? (
         <main className="page">
-          <section className="card">
-            <div className="log">
-              <p role="alert">Can't reach the server</p>
-              <p className="muted">Try again in a moment.</p>
-              <button className="primary" onClick={retry}>Try again</button>
-            </div>
-          </section>
+          <Unreachable onRetry={retry} />
         </main>
       ) : me === null ? (
         <LoginPage onLoggedIn={setMe} />

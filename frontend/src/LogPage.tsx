@@ -9,6 +9,7 @@ import { LogoutButton } from './LogoutButton'
 import { pages } from './pages'
 import { SessionEntry } from './SessionEntry'
 import { ThemePicker } from './ThemePicker'
+import { Unreachable } from './Unreachable'
 
 // The list starts with the newest few: a year of sittings would make the page tens of thousands of pixels tall
 const FIRST_REFLECTIONS = 10
@@ -19,6 +20,7 @@ export function LogPage({ me, onLogout }: { me: Me; onLogout: () => void | Promi
   const [goal, setGoal] = useState<number | null>(null)
   const [sessions, setSessions] = useState<Session[]>([])
   const [loadError, setLoadError] = useState<string | null>(null)
+  const [unreachable, setUnreachable] = useState(false)
   const [noCurrentRead, setNoCurrentRead] = useState(false)
 
   const [pagesRead, setPagesRead] = useState('')
@@ -33,18 +35,28 @@ export function LogPage({ me, onLogout }: { me: Me; onLogout: () => void | Promi
 
   // 1. Bootstrap: what book are we logging against, and what's the goal?
   // 2. Read back this book's saved sessions so the cluster reflects the database.
-  useEffect(() => {
+  // Show nothing until both are in: without its sessions, a garden looks like it has no leaves.
+  function load() {
     Promise.all([getCurrentRead(), getGoal()])
       .then(async ([read, g]) => {
+        const saved = await getSessions(read.book)
         setCurrentRead(read)
         setGoal(g.dailyPageGoal)
-        setSessions(await getSessions(read.book))
+        setSessions(saved)
       })
-      .catch((e: Error) => {
-        if (e instanceof ApiError && e.status === 404) setNoCurrentRead(true)
+      .catch((e: unknown) => {
+        if (!(e instanceof ApiError)) setUnreachable(true)
+        else if (e.status === 404) setNoCurrentRead(true)
         else setLoadError(e.message)
       })
-  }, [])
+  }
+
+  useEffect(load, [])
+
+  function retry() {
+    setUnreachable(false)
+    load()
+  }
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
@@ -88,6 +100,7 @@ export function LogPage({ me, onLogout }: { me: Me; onLogout: () => void | Promi
   )
 
   if (loadError) return <main className="page">{topBar}<p role="alert">Couldn't load: {loadError}</p></main>
+  if (unreachable) return <main className="page">{topBar}<Unreachable onRetry={retry} /></main>
   if (noCurrentRead) {
     return (
       <main className="page">
