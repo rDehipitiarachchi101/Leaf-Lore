@@ -9,6 +9,7 @@ import { LogoutButton } from './LogoutButton'
 import { pages } from './pages'
 import { SessionEntry } from './SessionEntry'
 import { ThemePicker } from './ThemePicker'
+import { Unreachable } from './Unreachable'
 
 // The list starts with the newest few: a year of sittings would make the page tens of thousands of pixels tall
 const FIRST_REFLECTIONS = 10
@@ -19,6 +20,7 @@ export function LogPage({ me, onLogout }: { me: Me; onLogout: () => void | Promi
   const [goal, setGoal] = useState<number | null>(null)
   const [sessions, setSessions] = useState<Session[]>([])
   const [loadError, setLoadError] = useState<string | null>(null)
+  const [unreachable, setUnreachable] = useState(false)
   const [noCurrentRead, setNoCurrentRead] = useState(false)
 
   const [pagesRead, setPagesRead] = useState('')
@@ -33,18 +35,28 @@ export function LogPage({ me, onLogout }: { me: Me; onLogout: () => void | Promi
 
   // 1. Bootstrap: what book are we logging against, and what's the goal?
   // 2. Read back this book's saved sessions so the cluster reflects the database.
-  useEffect(() => {
+  // Show nothing until both are in: without its sessions, a garden looks like it has no leaves.
+  function load() {
     Promise.all([getCurrentRead(), getGoal()])
       .then(async ([read, g]) => {
+        const saved = await getSessions(read.book)
         setCurrentRead(read)
         setGoal(g.dailyPageGoal)
-        setSessions(await getSessions(read.book))
+        setSessions(saved)
       })
-      .catch((e: Error) => {
-        if (e instanceof ApiError && e.status === 404) setNoCurrentRead(true)
+      .catch((e: unknown) => {
+        if (!(e instanceof ApiError)) setUnreachable(true)
+        else if (e.status === 404) setNoCurrentRead(true)
         else setLoadError(e.message)
       })
-  }, [])
+  }
+
+  useEffect(load, [])
+
+  function retry() {
+    setUnreachable(false)
+    load()
+  }
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
@@ -53,13 +65,26 @@ export function LogPage({ me, onLogout }: { me: Me; onLogout: () => void | Promi
     setSaveError(null)
     try {
       await logSession({ pagesRead: Number(pagesRead), localDate: today, pulledForward, dragged })
+    } catch (err) {
+      // Without an answer the sitting may or may not be stored, so never resend it: let the reader check first.
+      // In a new tab, because reloading this one would lose what they typed
+      setSaveError(
+        err instanceof ApiError
+          ? err.message
+          : "The server didn't answer, so this sitting may already be saved. Before you try again, open Leaf & Lore in a new tab and check your reflections.",
+      )
+      setSaving(false)
+      return
+    }
+    // Saved, so clear the form now: if the re-read below fails, a full form would invite saving it twice
+    setPagesRead('')
+    setPulledForward('')
+    setDragged('')
+    try {
       // Re-fetch rather than appending locally: what's drawn is what the server stored
       setSessions(await getSessions(currentRead.book))
-      setPagesRead('')
-      setPulledForward('')
-      setDragged('')
-    } catch (err) {
-      setSaveError((err as Error).message)
+    } catch {
+      setSaveError("Your sitting is saved, but the page couldn't show it. Reload to see it.")
     } finally {
       setSaving(false)
     }
@@ -88,6 +113,7 @@ export function LogPage({ me, onLogout }: { me: Me; onLogout: () => void | Promi
   )
 
   if (loadError) return <main className="page">{topBar}<p role="alert">Couldn't load: {loadError}</p></main>
+  if (unreachable) return <main className="page">{topBar}<Unreachable onRetry={retry} /></main>
   if (noCurrentRead) {
     return (
       <main className="page">
