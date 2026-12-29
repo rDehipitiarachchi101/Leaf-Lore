@@ -39,10 +39,24 @@ updates:
       actions:
         patterns: ['*']
 
-  - package-ecosystem: docker-compose
-    directory: /
+  # The base images in the two Dockerfiles. A new major Java or Node must also change ci.yml
+  # (and pom.xml for Java), or the tests run on a different version from production.
+  - package-ecosystem: docker
+    directories: [/backend, /frontend]
     schedule:
       interval: weekly
       day: monday
     commit-message:
       prefix: deps(docker)
+
+  - package-ecosystem: docker-compose
+    directories: [/, /deploy]
+    schedule:
+      interval: weekly
+      day: monday
+    commit-message:
+      prefix: deps(docker)
+    # A new major Postgres can't read the old data files: it needs a planned migration
+    ignore:
+      - dependency-name: postgres
+        update-types: ['version-update:semver-major']
