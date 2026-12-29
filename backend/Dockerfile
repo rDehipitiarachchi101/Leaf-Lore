@@ -1,5 +1,5 @@
 # Build the jar. Tests run in CI, not here: they need Docker themselves.
-FROM eclipse-temurin:21-jdk AS build
+FROM eclipse-temurin:25-jdk AS build
 WORKDIR /build
 COPY .mvn .mvn
 COPY mvnw pom.xml ./
@@ -11,7 +11,7 @@ RUN ./mvnw -B -q package -DskipTests && cp target/*.jar app.jar
 RUN java -Djarmode=tools -jar app.jar extract --layers --destination extracted
 
 # Run it: no compiler or source code, and not as root
-FROM eclipse-temurin:21-jre
+FROM eclipse-temurin:25-jre
 WORKDIR /app
 RUN useradd --system --no-create-home leaflore
 COPY --from=build /build/extracted/dependencies/ ./
