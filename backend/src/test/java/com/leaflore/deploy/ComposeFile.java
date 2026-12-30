@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.io.Reader;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -85,6 +86,25 @@ public class ComposeFile {
 				}
 			}
 		}
+		return result;
+	}
+
+	/** The ports of every service that are opened on the host, as written, such as "127.0.0.1:5433:5432". */
+	public List<String> ports() {
+		List<String> result = new ArrayList<>();
+		services.forEach((name, service) -> {
+			if (service.containsKey("extends")) {
+				throw new IllegalStateException(name + " uses extends, which this test can't read");
+			}
+			if (service.get("ports") instanceof List<?> ports) {
+				for (Object port : ports) {
+					if (port instanceof Map) {
+						throw new IllegalStateException(name + " has a port in the long form, which this test can't read");
+					}
+					result.add(fill(port.toString()));
+				}
+			}
+		});
 		return result;
 	}
 
