@@ -55,16 +55,23 @@ async function tabOrder(page: Page) {
 }
 
 for (const width of [320, 390]) {
+  // The theme picker is wider with a mouse than with touch, so check both
+  for (const touch of [true, false]) {
+    test.describe(`${width}px wide with ${touch ? 'touch' : 'a mouse'}`, () => {
+      test.use({ viewport: { width, height: 700 }, hasTouch: touch, isMobile: touch })
+
+      for (const demo of [false, true]) {
+        test(`the top bar has two rows${demo ? ' in the demo' : ''}`, async ({ page }) => {
+          await open(page, { ...reader, demo })
+          expect(await rows(page)).toEqual([['logOut', 'logo'], ['name', 'themes']])
+          expect(await page.evaluate(() => document.documentElement.scrollWidth), 'page width in px').toBe(width)
+        })
+      }
+    })
+  }
+
   test.describe(`a ${width}px phone`, () => {
     test.use({ viewport: { width, height: 700 }, hasTouch: true, isMobile: true })
-
-    for (const demo of [false, true]) {
-      test(`the top bar has two rows${demo ? ' in the demo' : ''}`, async ({ page }) => {
-        await open(page, { ...reader, demo })
-        expect(await rows(page)).toEqual([['logOut', 'logo'], ['name', 'themes']])
-        expect(await page.evaluate(() => document.documentElement.scrollWidth), 'page width in px').toBe(width)
-      })
-    }
 
     test('its controls are big enough for fingers, and Tab follows the rows', async ({ page }) => {
       await open(page, reader)
@@ -76,16 +83,18 @@ for (const width of [320, 390]) {
   })
 }
 
-test('a narrow phone with text at 200% still shows the whole name', async ({ page }) => {
-  await page.setViewportSize({ width: 320, height: 700 })
-  await open(page, reader)
-  await page.addStyleTag({ content: 'html { font-size: 200% }' })
-  const name = (await parts(page).name.boundingBox())!
-  // Room for the longer word, so neither breaks in the middle
-  expect(name.width).toBeGreaterThan(100)
-  expect(name.x + name.width).toBeLessThanOrEqual(320)
-  expect(await page.evaluate(() => document.documentElement.scrollWidth), 'page width in px').toBe(320)
-})
+for (const width of [320, 640, 768, 1024]) {
+  test(`text at 200% still shows the whole name on a ${width}px screen`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 700 })
+    await open(page, reader)
+    await page.addStyleTag({ content: 'html { font-size: 200% }' })
+    const name = (await parts(page).name.boundingBox())!
+    // Room for the longer word, so neither breaks in the middle
+    expect(name.width).toBeGreaterThan(140)
+    expect(name.x + name.width).toBeLessThanOrEqual(width)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth), 'page width in px').toBe(width)
+  })
+}
 
 test('a wide top bar is one row, with "Log out" last', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 })

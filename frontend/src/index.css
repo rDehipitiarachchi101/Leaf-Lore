@@ -125,6 +125,7 @@ p { margin: 0.25em 0; }
     calc(80px + env(safe-area-inset-bottom, 0px)) max(24px, env(safe-area-inset-left, 0px));
   display: grid;
   gap: 28px;
+  container-type: inline-size; /* so the top bar can ask how wide the page is */
 }
 
 /* Paper laid on stone: no outline, just a sheet with a soft, low shadow */
@@ -216,17 +217,18 @@ button.tab--active:active { opacity: 0.6; }
 .theme-picker label:has(input:checked):active { opacity: 0.6; }
 .theme-picker label:has(input:focus-visible) { outline: 1px solid var(--gold); outline-offset: 3px; }
 
-/* Top bar: one row, or two on a phone, where "Log out" moves up beside the wordmark */
+/* Top bar: one row, or two where it doesn't fit, with "Log out" moved up beside the wordmark.
+   Measured in rem against the page, so enlarged text switches to two rows as well */
 .topbar { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 4px 18px; color: var(--ink-muted); }
 .topbar__who { display: flex; justify-content: flex-end; gap: 18px; align-items: center; }
 /* A long name must wrap, or it stretches the whole page */
 .topbar__who > span { min-width: 0; overflow-wrap: anywhere; text-align: right; }
 .topbar__out { text-align: right; }
-@media (max-width: 639px) {
+@container (max-width: 37rem) {
   .topbar { grid-template-columns: auto minmax(0, 1fr); reading-flow: grid-order; } /* Tab follows the moved button, where supported */
   .topbar__who { order: 1; grid-column: 1 / -1; flex-wrap: wrap; row-gap: 4px; }
   /* With enlarged text the name gets a line of its own, instead of being squeezed to nothing beside the themes */
-  .topbar__who > span { flex: 1 1 5.5rem; }
+  .topbar__who > span { flex: 1 1 4.5rem; }
 }
 
 /* Login */
