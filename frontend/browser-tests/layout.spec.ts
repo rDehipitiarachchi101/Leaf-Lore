@@ -1,6 +1,6 @@
 // Long text from a reader or a book must wrap, not stretch the page sideways: on a stretched page the leaves
-// can't be tapped. On the narrowest phones, an ISBN must also stay on one line, and a very long title must fold
-// so that the log form isn't pushed far down. jsdom does no layout, so this needs a real browser.
+// can't be tapped. On the narrowest phones, a very long title must also fold so that the leaves aren't pushed far
+// down. jsdom does no layout, so this needs a real browser.
 import { expect, test, type Page } from '@playwright/test'
 import type { CurrentRead, Me, Session } from '../src/api'
 
@@ -95,23 +95,25 @@ for (const width of [375, 1024]) {
 test.describe('320px wide', () => {
   test.use({ viewport: { width: 320, height: 800 } })
 
-  /** How many lines a value in the book's facts takes up. */
-  const factLines = (page: Page, value: string) =>
-    page.locator('.facts dd').getByText(value, { exact: true }).evaluate((element) => {
-      const text = document.createRange()
-      text.selectNodeContents(element)
-      return text.getClientRects().length // one rectangle per line
-    })
-
-  test('an ISBN and an ASIN each stay on one line', async ({ page }) => {
-    const isbn = '9780000000000'
-    const asin = 'B0WMWMWMWM' // wide letters: an ordinary ASIN fits even in a column that is too narrow for an ISBN
-    await cannedApi(page, { me, read: { ...read, book: { ...read.book, isbn, asin } }, session })
+  test('the book card leaves out its catalog numbers, and long facts stay inside it', async ({ page }) => {
+    const book = { ...read.book, isbn: '9780000000000', asin: 'B0WMWMWMWM', averageRating: 4.27, genre: 'Autobiographical historical fiction', format: LONG_WORD }
+    await cannedApi(page, { me, read: { ...read, book }, session })
     await page.goto('/')
     await expect(page.getByRole('heading', { name: 'Reflections' })).toBeVisible()
 
-    const lines = { ISBN: await factLines(page, isbn), ASIN: await factLines(page, asin) }
-    expect(lines, 'lines per value').toEqual({ ISBN: 1, ASIN: 1 })
+    const card = page.locator('.book')
+    await expect(card).toContainText(book.genre)
+    for (const hidden of [book.isbn, book.asin, '4.27', 'Avg rating', 'ISBN', 'ASIN']) await expect(card).not.toContainText(hidden)
+
+    const edge = await card.evaluate((element) => element.getBoundingClientRect().right - parseFloat(getComputedStyle(element).paddingRight))
+    const textEdges = await page.locator('.facts dd').evaluateAll((values) =>
+      values.map((value) => {
+        const text = document.createRange()
+        text.selectNodeContents(value)
+        return text.getBoundingClientRect().right
+      }),
+    )
+    expect(Math.max(...textEdges)).toBeLessThanOrEqual(edge + 0.5)
   })
 
   test('a very long title takes three lines until it is opened', async ({ page }) => {
