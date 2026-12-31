@@ -183,7 +183,7 @@ button.primary {
 }
 button.primary:active:not(:disabled) { background: color-mix(in srgb, var(--ink) 82%, var(--paper)); }
 button.link { border: 0; padding: 6px 0; color: var(--ink-muted); }
-button.link:active:not(:disabled), button.tab:active:not(:disabled) { background: transparent; color: var(--ink); }
+button.link:active:not(:disabled), button.tab:active:not(:disabled) { background: transparent; color: var(--ink); text-decoration: underline; text-underline-offset: 4px; }
 /* Already in the bright color, so a press dims it instead */
 button.tab--active:active { opacity: 0.6; }
 @media (prefers-reduced-motion: reduce) {
@@ -193,7 +193,7 @@ button.tab--active:active { opacity: 0.6; }
 /* Every :hover rule lives here. A touch screen keeps :hover on after a tap until the next tap elsewhere */
 @media (hover: hover) and (pointer: fine) {
   button:hover:not(:disabled, .tab--active) { border-color: var(--ink-muted); }
-  button.link:hover:not(:disabled) { color: var(--ink); }
+  button.link:hover:not(:disabled) { color: var(--ink); text-decoration: underline; text-underline-offset: 4px; }
 }
 
 /* Gold foil wordmark */
@@ -208,23 +208,25 @@ button.tab--active:active { opacity: 0.6; }
 /* Theme picker: three small segments, the current one underlined in gold */
 .theme-picker { display: inline-flex; gap: 14px; border: 0; margin: 0; padding: 0; }
 .theme-picker legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-.theme-picker label { cursor: pointer; padding: 4px 0; border-bottom: 1px solid transparent; color: var(--ink-muted); display: inline; }
+.theme-picker label { cursor: pointer; padding: 4px 0; border-bottom: 2px solid transparent; color: var(--ink-muted); display: inline; }
 .theme-picker input { position: absolute; opacity: 0; width: 1px; height: 1px; }
-.theme-picker label:active { color: var(--ink); }
-.theme-picker label:has(input:checked) { color: var(--ink); border-bottom-color: var(--gold); }
+.theme-picker label:active { color: var(--ink); opacity: 0.6; }
+/* The underline marks the choice: the gray and the ink are too close to do it by color */
+.theme-picker label:has(input:checked) { color: var(--ink); border-bottom-color: var(--gold-ink); }
 .theme-picker label:has(input:checked):active { opacity: 0.6; }
 .theme-picker label:has(input:focus-visible) { outline: 1px solid var(--gold); outline-offset: 3px; }
 
 /* Top bar: one row, or two on a phone, where "Log out" moves up beside the wordmark */
 .topbar { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 4px 18px; color: var(--ink-muted); }
 .topbar__who { display: flex; justify-content: flex-end; gap: 18px; align-items: center; }
-.topbar .theme-picker { flex: none; }
 /* A long name must wrap, or it stretches the whole page */
 .topbar__who > span { min-width: 0; overflow-wrap: anywhere; text-align: right; }
 .topbar__out { text-align: right; }
-@media (max-width: 699px) {
+@media (max-width: 639px) {
   .topbar { grid-template-columns: auto minmax(0, 1fr); reading-flow: grid-order; } /* Tab follows the moved button, where supported */
-  .topbar__who { order: 1; grid-column: 1 / -1; justify-content: space-between; }
+  .topbar__who { order: 1; grid-column: 1 / -1; flex-wrap: wrap; row-gap: 4px; }
+  /* With enlarged text the name gets a line of its own, instead of being squeezed to nothing beside the themes */
+  .topbar__who > span { flex: 1 1 5.5rem; }
 }
 
 /* Login */
@@ -246,8 +248,8 @@ button.tab--active:active { opacity: 0.6; }
 .login__fields button.primary { justify-self: stretch; }
 .login .link { justify-self: center; }
 .tabs { display: flex; gap: 24px; border-bottom: 1px solid var(--rule); }
-.tab { border: 0; border-bottom: 1px solid transparent; margin-bottom: -1px; padding: 8px 0 12px; color: var(--ink-muted); border-radius: 0; }
-.tab--active { color: var(--ink); border-bottom-color: var(--gold); }
+.tab { border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px; padding: 8px 0 12px; color: var(--ink-muted); border-radius: 0; }
+.tab--active { color: var(--ink); border-bottom-color: var(--gold-ink); }
 .hint { font-size: 0.82rem; font-weight: 400; letter-spacing: normal; text-transform: none; }
 
 /* Book header: editorial, title on the left, facts in a column on the right */
@@ -337,5 +339,5 @@ button.tab--active:active { opacity: 0.6; }
   .theme-picker { gap: 8px; }
   .theme-picker label { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; border-bottom: 0; }
   /* The border would sit at the bottom of the taller box, away from the word */
-  .theme-picker label:has(input:checked) { text-decoration: underline var(--gold) 1px; text-underline-offset: 7px; }
+  .theme-picker label:has(input:checked) { text-decoration: underline var(--gold-ink) 2px; text-underline-offset: 7px; }
 }

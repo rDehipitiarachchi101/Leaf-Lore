@@ -41,4 +41,10 @@ describe.each(Object.entries(themes))('gray text in the %s theme', (_, theme) =>
   ])('is readable on %s', (_, background) => {
     expect(contrast(hex(theme, 'ink-muted'), background)).toBeGreaterThanOrEqual(4.5)
   })
+
+  // The gray is close to the ink, so the underline is what tells the selected theme or tab apart
+  it.each(['.theme-picker label:has(input:checked)', '.tab--active'])('leaves %s with a visible underline', (selector) => {
+    const token = css.split(`\n${selector} {`)[1].match(/border-bottom-color: var\(--([\w-]+)\)/)![1]
+    expect(contrast(hex(theme, token), ground)).toBeGreaterThanOrEqual(3)
+  })
 })

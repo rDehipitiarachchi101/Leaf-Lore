@@ -76,6 +76,17 @@ for (const width of [320, 390]) {
   })
 }
 
+test('a narrow phone with text at 200% still shows the whole name', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 })
+  await open(page, reader)
+  await page.addStyleTag({ content: 'html { font-size: 200% }' })
+  const name = (await parts(page).name.boundingBox())!
+  // Room for the longer word, so neither breaks in the middle
+  expect(name.width).toBeGreaterThan(100)
+  expect(name.x + name.width).toBeLessThanOrEqual(320)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth), 'page width in px').toBe(320)
+})
+
 test('a wide top bar is one row, with "Log out" last', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 })
   await open(page, reader)
