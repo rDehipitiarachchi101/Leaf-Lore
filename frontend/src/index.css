@@ -11,7 +11,7 @@
   --paper: #f5f0e5;
   --paper-sunk: #ece5d6;
   --ink: #26302a;
-  --ink-muted: #6c6f60;
+  --ink-muted: #3b3e32; /* readable even where two plant shadows overlap (contrast.test.ts) */
   --rule: rgba(38, 48, 42, 0.14);
   --leaf-lit: #93a66c;
   --leaf-shade: #61774a;
@@ -199,7 +199,7 @@ button.tab--active:active { opacity: 0.6; }
 /* Gold foil wordmark */
 .foil-text { display: block; width: min(100%, 420px); height: auto; overflow: visible; }
 .foil-text text { font: 400 50px var(--display); letter-spacing: -0.01em; text-transform: none; fill: var(--gold); }
-.foil-text--small { width: 180px; }
+.foil-text--small { width: 132px; }
 .foil-text--small text { font-size: 44px; }
 
 /* Shadows cast by the leaves and backdrop take their color from the theme */
@@ -215,11 +215,17 @@ button.tab--active:active { opacity: 0.6; }
 .theme-picker label:has(input:checked):active { opacity: 0.6; }
 .theme-picker label:has(input:focus-visible) { outline: 1px solid var(--gold); outline-offset: 3px; }
 
-/* Top bar */
-.topbar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 16px; color: var(--ink-muted); }
-.topbar__who { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px 18px; align-items: center; }
+/* Top bar: one row, or two on a phone, where "Log out" moves up beside the wordmark */
+.topbar { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 4px 18px; color: var(--ink-muted); }
+.topbar__who { display: flex; justify-content: flex-end; gap: 18px; align-items: center; }
+.topbar .theme-picker { flex: none; }
 /* A long name must wrap, or it stretches the whole page */
-.topbar__who > span { overflow-wrap: anywhere; }
+.topbar__who > span { min-width: 0; overflow-wrap: anywhere; text-align: right; }
+.topbar__out { text-align: right; }
+@media (max-width: 699px) {
+  .topbar { grid-template-columns: auto minmax(0, 1fr); reading-flow: grid-order; } /* Tab follows the moved button, where supported */
+  .topbar__who { order: 1; grid-column: 1 / -1; justify-content: space-between; }
+}
 
 /* Login */
 .login {
@@ -317,25 +323,13 @@ button.tab--active:active { opacity: 0.6; }
 .entries .eyebrow, .leaf-note .eyebrow { margin: 0; }
 .entries .eyebrow strong, .leaf-note .eyebrow strong { color: var(--gold-ink); font-weight: 600; }
 
-/* Background plant shadows: blurred silhouettes, as if cast by a window plant */
+/* Background plant shadows: blurred silhouettes, as if cast by a window plant.
+   Still, because redrawing the blur on every frame halves the frame rate */
 .backdrop { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
 .plant-shadow { position: absolute; width: min(70vw, 760px); fill: var(--plant-shadow); filter: blur(7px); transform-origin: 0 0; }
 .plant-shadow__stem { stroke: var(--plant-shadow); fill: none; }
-.plant-shadow--top { top: -6vh; left: -8vw; animation: sway 14s ease-in-out infinite alternate; }
-.plant-shadow--bottom { bottom: -14vh; right: -10vw; transform: rotate(180deg); transform-origin: 50% 50%; animation: sway-flipped 17s ease-in-out infinite alternate; opacity: 0.8; filter: blur(10px); }
-
-@keyframes sway {
-  from { transform: rotate(-1.5deg); }
-  to { transform: rotate(1.5deg) translateY(6px); }
-}
-@keyframes sway-flipped {
-  from { transform: rotate(178.5deg); }
-  to { transform: rotate(181.5deg) translateY(-6px); }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .plant-shadow--top, .plant-shadow--bottom { animation: none; }
-}
+.plant-shadow--top { top: -6vh; left: -8vw; transform: rotate(-1.5deg); }
+.plant-shadow--bottom { bottom: -14vh; right: -10vw; transform: rotate(180deg); transform-origin: 50% 50%; opacity: 0.8; filter: blur(10px); }
 
 /* Fingers need about 44px. Last in the file, so it wins over the sizes above */
 @media (pointer: coarse) {

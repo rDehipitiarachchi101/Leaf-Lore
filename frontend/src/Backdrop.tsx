@@ -29,7 +29,7 @@ function Branch() {
 }
 
 /**
- * Fixed, non-interactive background: soft plant shadows drifting slowly.
+ * Fixed, non-interactive background: soft, still plant shadows.
  * The paper grain is a CSS layer on <body>.
  */
 export function Backdrop() {
