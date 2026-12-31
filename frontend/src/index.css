@@ -11,7 +11,7 @@
   --paper: #f5f0e5;
   --paper-sunk: #ece5d6;
   --ink: #26302a;
-  --ink-muted: #6c6f60;
+  --ink-muted: #3b3e32; /* readable even where two plant shadows overlap (contrast.test.ts) */
   --rule: rgba(38, 48, 42, 0.14);
   --leaf-lit: #93a66c;
   --leaf-shade: #61774a;
@@ -125,6 +125,7 @@ p { margin: 0.25em 0; }
     calc(80px + env(safe-area-inset-bottom, 0px)) max(24px, env(safe-area-inset-left, 0px));
   display: grid;
   gap: 28px;
+  container-type: inline-size; /* so the top bar can ask how wide the page is */
 }
 
 /* Paper laid on stone: no outline, just a sheet with a soft, low shadow */
@@ -183,7 +184,7 @@ button.primary {
 }
 button.primary:active:not(:disabled) { background: color-mix(in srgb, var(--ink) 82%, var(--paper)); }
 button.link { border: 0; padding: 6px 0; color: var(--ink-muted); }
-button.link:active:not(:disabled), button.tab:active:not(:disabled) { background: transparent; color: var(--ink); }
+button.link:active:not(:disabled), button.tab:active:not(:disabled) { background: transparent; color: var(--ink); text-decoration: underline; text-underline-offset: 4px; }
 /* Already in the bright color, so a press dims it instead */
 button.tab--active:active { opacity: 0.6; }
 @media (prefers-reduced-motion: reduce) {
@@ -193,13 +194,13 @@ button.tab--active:active { opacity: 0.6; }
 /* Every :hover rule lives here. A touch screen keeps :hover on after a tap until the next tap elsewhere */
 @media (hover: hover) and (pointer: fine) {
   button:hover:not(:disabled, .tab--active) { border-color: var(--ink-muted); }
-  button.link:hover:not(:disabled) { color: var(--ink); }
+  button.link:hover:not(:disabled) { color: var(--ink); text-decoration: underline; text-underline-offset: 4px; }
 }
 
 /* Gold foil wordmark */
 .foil-text { display: block; width: min(100%, 420px); height: auto; overflow: visible; }
 .foil-text text { font: 400 50px var(--display); letter-spacing: -0.01em; text-transform: none; fill: var(--gold); }
-.foil-text--small { width: 180px; }
+.foil-text--small { width: 132px; }
 .foil-text--small text { font-size: 44px; }
 
 /* Shadows cast by the leaves and backdrop take their color from the theme */
@@ -208,18 +209,27 @@ button.tab--active:active { opacity: 0.6; }
 /* Theme picker: three small segments, the current one underlined in gold */
 .theme-picker { display: inline-flex; gap: 14px; border: 0; margin: 0; padding: 0; }
 .theme-picker legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-.theme-picker label { cursor: pointer; padding: 4px 0; border-bottom: 1px solid transparent; color: var(--ink-muted); display: inline; }
+.theme-picker label { cursor: pointer; padding: 4px 0; border-bottom: 2px solid transparent; color: var(--ink-muted); display: inline; }
 .theme-picker input { position: absolute; opacity: 0; width: 1px; height: 1px; }
-.theme-picker label:active { color: var(--ink); }
-.theme-picker label:has(input:checked) { color: var(--ink); border-bottom-color: var(--gold); }
+.theme-picker label:active { color: var(--ink); opacity: 0.6; }
+/* The underline marks the choice: the gray and the ink are too close to do it by color */
+.theme-picker label:has(input:checked) { color: var(--ink); border-bottom-color: var(--gold-ink); }
 .theme-picker label:has(input:checked):active { opacity: 0.6; }
 .theme-picker label:has(input:focus-visible) { outline: 1px solid var(--gold); outline-offset: 3px; }
 
-/* Top bar */
-.topbar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 16px; color: var(--ink-muted); }
-.topbar__who { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px 18px; align-items: center; }
+/* Top bar: one row, or two where it doesn't fit, with "Log out" moved up beside the wordmark.
+   Measured in rem against the page, so enlarged text switches to two rows as well */
+.topbar { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 4px 18px; color: var(--ink-muted); }
+.topbar__who { display: flex; justify-content: flex-end; gap: 18px; align-items: center; }
 /* A long name must wrap, or it stretches the whole page */
-.topbar__who > span { overflow-wrap: anywhere; }
+.topbar__who > span { min-width: 0; overflow-wrap: anywhere; text-align: right; }
+.topbar__out { text-align: right; }
+@container (max-width: 37rem) {
+  .topbar { grid-template-columns: auto minmax(0, 1fr); reading-flow: grid-order; } /* Tab follows the moved button, where supported */
+  .topbar__who { order: 1; grid-column: 1 / -1; flex-wrap: wrap; row-gap: 4px; }
+  /* With enlarged text the name gets a line of its own, instead of being squeezed to nothing beside the themes */
+  .topbar__who > span { flex: 1 1 4.5rem; }
+}
 
 /* Login */
 .login {
@@ -240,8 +250,8 @@ button.tab--active:active { opacity: 0.6; }
 .login__fields button.primary { justify-self: stretch; }
 .login .link { justify-self: center; }
 .tabs { display: flex; gap: 24px; border-bottom: 1px solid var(--rule); }
-.tab { border: 0; border-bottom: 1px solid transparent; margin-bottom: -1px; padding: 8px 0 12px; color: var(--ink-muted); border-radius: 0; }
-.tab--active { color: var(--ink); border-bottom-color: var(--gold); }
+.tab { border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px; padding: 8px 0 12px; color: var(--ink-muted); border-radius: 0; }
+.tab--active { color: var(--ink); border-bottom-color: var(--gold-ink); }
 .hint { font-size: 0.82rem; font-weight: 400; letter-spacing: normal; text-transform: none; }
 
 /* Book header: editorial, title on the left, facts in a column on the right */
@@ -317,25 +327,13 @@ button.tab--active:active { opacity: 0.6; }
 .entries .eyebrow, .leaf-note .eyebrow { margin: 0; }
 .entries .eyebrow strong, .leaf-note .eyebrow strong { color: var(--gold-ink); font-weight: 600; }
 
-/* Background plant shadows: blurred silhouettes, as if cast by a window plant */
+/* Background plant shadows: blurred silhouettes, as if cast by a window plant.
+   Still, because redrawing the blur on every frame halves the frame rate */
 .backdrop { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
 .plant-shadow { position: absolute; width: min(70vw, 760px); fill: var(--plant-shadow); filter: blur(7px); transform-origin: 0 0; }
 .plant-shadow__stem { stroke: var(--plant-shadow); fill: none; }
-.plant-shadow--top { top: -6vh; left: -8vw; animation: sway 14s ease-in-out infinite alternate; }
-.plant-shadow--bottom { bottom: -14vh; right: -10vw; transform: rotate(180deg); transform-origin: 50% 50%; animation: sway-flipped 17s ease-in-out infinite alternate; opacity: 0.8; filter: blur(10px); }
-
-@keyframes sway {
-  from { transform: rotate(-1.5deg); }
-  to { transform: rotate(1.5deg) translateY(6px); }
-}
-@keyframes sway-flipped {
-  from { transform: rotate(178.5deg); }
-  to { transform: rotate(181.5deg) translateY(-6px); }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .plant-shadow--top, .plant-shadow--bottom { animation: none; }
-}
+.plant-shadow--top { top: -6vh; left: -8vw; transform: rotate(-1.5deg); }
+.plant-shadow--bottom { bottom: -14vh; right: -10vw; transform: rotate(180deg); transform-origin: 50% 50%; opacity: 0.8; filter: blur(10px); }
 
 /* Fingers need about 44px. Last in the file, so it wins over the sizes above */
 @media (pointer: coarse) {
@@ -343,5 +341,5 @@ button.tab--active:active { opacity: 0.6; }
   .theme-picker { gap: 8px; }
   .theme-picker label { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; border-bottom: 0; }
   /* The border would sit at the bottom of the taller box, away from the word */
-  .theme-picker label:has(input:checked) { text-decoration: underline var(--gold) 1px; text-underline-offset: 7px; }
+  .theme-picker label:has(input:checked) { text-decoration: underline var(--gold-ink) 2px; text-underline-offset: 7px; }
 }

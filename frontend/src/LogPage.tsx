@@ -100,13 +100,15 @@ export function LogPage({ me, onLogout }: { me: Me; onLogout: () => void | Promi
 
   const topBar = (
     <nav className="topbar">
-      <FoilText className="foil-text--small">Leaf & Lore</FoilText>
+      <FoilText small>Leaf & Lore</FoilText>
       <span className="topbar__who">
         <ThemePicker />
         <span>
           {me.displayName}
           {me.demo && ' · demo'}
         </span>
+      </span>
+      <span className="topbar__out">
         <LogoutButton onLogout={onLogout}>Log out</LogoutButton>
       </span>
     </nav>
