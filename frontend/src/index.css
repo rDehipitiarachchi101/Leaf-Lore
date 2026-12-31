@@ -244,15 +244,26 @@ button.tab--active:active { opacity: 0.6; }
   justify-items: center;
   text-align: center;
 }
-.tagline { font-family: var(--display); font-style: italic; color: var(--ink-muted); margin-top: -6px; }
+.tagline { text-wrap: balance; font-family: var(--display); font-style: italic; color: var(--ink-muted); margin-top: -6px; }
+.login__intro, .login__entry { width: 100%; min-width: 0; display: grid; gap: 18px; justify-items: center; }
+.login__lead { font: 400 clamp(1.5rem, 6.5vw, 1.9rem)/1.15 var(--display); letter-spacing: -0.01em; margin: 0; text-wrap: balance; }
+.login__cluster { width: 170px; }
+.login__cluster svg { display: block; width: 100%; overflow: visible; }
+.login__intro > button { justify-self: stretch; }
+.login__soon { min-height: 1.55em; }
 .login__form { width: 100%; display: grid; gap: 18px; text-align: left; }
 .login__fields { display: grid; gap: 16px; }
-.login__fields button.primary { justify-self: stretch; }
+.login__fields button { justify-self: stretch; }
 .login .link { justify-self: center; }
 .tabs { display: flex; gap: 24px; border-bottom: 1px solid var(--rule); }
 .tab { border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px; padding: 8px 0 12px; color: var(--ink-muted); border-radius: 0; }
 .tab--active { color: var(--ink); border-bottom-color: var(--gold-ink); }
 .hint { font-size: 0.82rem; font-weight: 400; letter-spacing: normal; text-transform: none; }
+
+/* Side by side on wide screens, so the form needs no scrolling */
+@media (min-width: 860px) {
+  .login { max-width: 900px; grid-template-columns: 1fr 1fr; column-gap: 72px; align-items: start; padding-top: calc(10svh + env(safe-area-inset-top, 0px)); }
+}
 
 /* Book header: editorial, title on the left, facts in a column on the right */
 /* A long unbroken word in the title or authors must wrap, or it stretches the whole page */
@@ -261,7 +272,7 @@ button.tab--active:active { opacity: 0.6; }
 .book__title--clamped { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; padding-bottom: 0.12em; /* room for the tail of a g */ }
 .book__byline { font-family: var(--display); font-style: italic; font-size: 1.15rem; color: var(--ink-muted); }
 .book__progress { margin-top: 18px; }
-/* Two columns, or one where an ISBN (7.7rem) wouldn't fit on a line */
+/* Two columns, or one where they would be under 7.7rem, too narrow for a long word */
 .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, max(7.7rem, (100% - 24px) / 2)), 1fr)); gap: 14px 24px; margin: 0; }
 .facts dt { color: var(--ink-muted); font-size: 0.66rem; }
 .facts dd { margin: 2px 0 0; overflow-wrap: anywhere; }
@@ -270,10 +281,10 @@ button.tab--active:active { opacity: 0.6; }
   .facts { border-left: 1px solid var(--rule); padding-left: 24px; }
 }
 
-/* Today's log + cluster side by side on wide screens */
+/* Cluster + today's log side by side on wide screens */
 .garden { display: grid; gap: 28px; }
 @media (min-width: 860px) {
-  .garden { grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); align-items: start; }
+  .garden { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); align-items: start; }
 }
 .log { display: grid; gap: 18px; margin-top: 12px; }
 .log .link { justify-self: start; }

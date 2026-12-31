@@ -266,3 +266,26 @@ describe('top bar', () => {
     expect(onLogout).toHaveBeenCalledTimes(1)
   })
 })
+
+describe('the cluster card', () => {
+  const HINT = 'Tap a leaf to reread that sitting.'
+
+  it("comes before today's leaf, says what a tap does and opens nothing by itself", async () => {
+    fakeServer(loadRoutes([stored]))
+    const page = render(<LogPage me={me} onLogout={() => {}} />)
+    await flush()
+
+    expect([...page.querySelectorAll('.garden h2')].map((h) => h.textContent)).toEqual(['The cluster so far', "Today's leaf"])
+    expect(page.textContent).toContain(HINT)
+    expect(page.querySelector('.leaf-note')).toBeNull()
+  })
+
+  it('does not mention tapping before there is a leaf', async () => {
+    fakeServer(loadRoutes([]))
+    const page = render(<LogPage me={me} onLogout={() => {}} />)
+    await flush()
+
+    expect(page.textContent).toContain('No leaves yet.')
+    expect(page.textContent).not.toContain(HINT)
+  })
+})

@@ -1,0 +1,91 @@
+// What a visitor meets first: a login page where the demo can be entered at once, then a garden whose leaves
+// come before the form and work from the keyboard. Needs a real browser for layout and for real Tab presses.
+import { expect, test, type Page } from '@playwright/test'
+import type { CurrentRead, Me, Session } from '../src/api'
+
+const me: Me = { id: 1, displayName: 'Demo Reader', email: 'demo@example.com', dailyPageGoal: 20, demo: true }
+
+const read: CurrentRead = {
+  myBookId: 1,
+  status: 'READING',
+  startingPage: 0,
+  book: {
+    title: 'A Short Title', authors: 'An Author', publishedDate: '2020-01-01', genre: 'Fantasy', format: 'Paperback',
+    isbn: '9780000000000', asin: null, averageRating: 4.2, pageCount: 300,
+  },
+}
+
+const sessions: Session[] = ['2026-01-01', '2026-01-02', '2026-01-03'].map((localDate, i) => ({
+  id: i + 1, localDate, loggedAt: `${localDate}T12:00:00Z`, pagesRead: 20, goalPages: 20,
+  pulledForward: `Forward ${i + 1}`, dragged: 'Nothing',
+}))
+
+/** Answers the API: logged out until the demo is entered, and signup closed. */
+async function open(page: Page) {
+  let loggedIn = false
+  await page.route('**/*', (route) => {
+    const { hostname, pathname } = new URL(route.request().url())
+    if (hostname !== '127.0.0.1') return route.abort() // web fonts: don't depend on the network
+    if (!pathname.startsWith('/api')) return route.continue()
+    if (pathname === '/api/auth/demo') loggedIn = true
+    const answers: Record<string, unknown> = {
+      '/api/auth/options': { signupOpen: false },
+      '/api/auth/demo': me,
+      '/api/auth/csrf': {},
+      ...(loggedIn && {
+        '/api/auth/me': me,
+        '/api/me/current-read': read,
+        '/api/me/goal': { dailyPageGoal: 20 },
+        '/api/books/sessions': sessions,
+      }),
+    }
+    return pathname in answers ? route.fulfill({ json: answers[pathname] }) : route.fulfill({ status: 401, json: {} })
+  })
+  await page.goto('/')
+  await expect(page.getByText('Accounts are coming soon.')).toBeVisible()
+}
+
+const demoButton = (page: Page) => page.getByRole('button', { name: 'Wander the demo garden' })
+const note = (page: Page) => page.locator('.leaf-note')
+
+for (const [width, height] of [[390, 844], [375, 667], [1280, 800]]) {
+  test(`the demo button needs no scrolling at ${width}x${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height })
+    await open(page)
+    await expect(demoButton(page)).toBeInViewport({ ratio: 1 })
+    expect(await page.evaluate(() => document.documentElement.scrollWidth), 'page width in px').toBeLessThanOrEqual(width)
+  })
+}
+
+test('Tab goes from the demo button to the form, past the picture of leaves', async ({ page }) => {
+  await open(page)
+  await page.keyboard.press('Tab')
+  await expect(demoButton(page)).toBeFocused()
+  await page.keyboard.press('Tab')
+  await expect(page.getByRole('tab', { name: 'Log in' })).toBeFocused()
+  await expect(page.locator('.login__cluster [role="button"]')).toHaveCount(8) // drawn, but never focused above
+})
+
+test('every leaf can be opened with the keyboard alone', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await open(page)
+  await page.keyboard.press('Tab')
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('heading', { name: 'The cluster so far' })).toBeVisible()
+  await expect(note(page)).toHaveCount(0) // nothing opens by itself
+
+  const newest = page.getByRole('button', { name: '2026-01-03' })
+  for (let i = 0; i < 5 && !(await newest.evaluate((leaf) => leaf === document.activeElement)); i++) await page.keyboard.press('Tab')
+  await expect(newest).toBeFocused()
+  await expect(note(page)).toContainText('Forward 3')
+  await page.keyboard.press('ArrowLeft')
+  await expect(note(page)).toContainText('Forward 2')
+  await page.keyboard.press('Home')
+  await expect(note(page)).toContainText('Forward 1')
+  await page.keyboard.press('Enter')
+  await expect(note(page)).toHaveCount(0)
+  await page.keyboard.press('Space')
+  await expect(note(page)).toContainText('Forward 1')
+  await page.keyboard.press('Escape')
+  await expect(note(page)).toHaveCount(0)
+})
