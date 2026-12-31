@@ -20,8 +20,8 @@ const sessions: Session[] = ['2026-01-01', '2026-01-02', '2026-01-03'].map((loca
   pulledForward: `Forward ${i + 1}`, dragged: 'Nothing',
 }))
 
-/** Answers the API: logged out until the demo is entered, and signup closed. */
-async function open(page: Page) {
+/** Answers the API: logged out until the demo is entered. */
+async function open(page: Page, signupOpen = false) {
   let loggedIn = false
   await page.route('**/*', (route) => {
     const { hostname, pathname } = new URL(route.request().url())
@@ -29,7 +29,7 @@ async function open(page: Page) {
     if (!pathname.startsWith('/api')) return route.continue()
     if (pathname === '/api/auth/demo') loggedIn = true
     const answers: Record<string, unknown> = {
-      '/api/auth/options': { signupOpen: false },
+      '/api/auth/options': { signupOpen },
       '/api/auth/demo': me,
       '/api/auth/csrf': {},
       ...(loggedIn && {
@@ -42,7 +42,7 @@ async function open(page: Page) {
     return pathname in answers ? route.fulfill({ json: answers[pathname] }) : route.fulfill({ status: 401, json: {} })
   })
   await page.goto('/')
-  await expect(page.getByText('Accounts are coming soon.')).toBeVisible()
+  await expect(signupOpen ? page.getByRole('tab', { name: 'Sign up' }) : page.getByText('Accounts are coming soon.')).toBeVisible()
 }
 
 const demoButton = (page: Page) => page.getByRole('button', { name: 'Wander the demo garden' })
@@ -65,6 +65,27 @@ test('Tab goes from the demo button to the form, past the picture of leaves', as
   await expect(page.getByRole('tab', { name: 'Log in' })).toBeFocused()
   await expect(page.locator('.login__cluster [role="button"]')).toHaveCount(8) // drawn, but never focused above
 })
+
+test('the picture of leaves is out of reach for the mouse and screen readers', async ({ page }) => {
+  await open(page)
+  const picture = page.locator('.login__cluster')
+  await expect(picture).toHaveAttribute('aria-hidden', 'true')
+  await picture.scrollIntoViewIfNeeded()
+  for (const leaf of await picture.locator('[role="button"]').all()) {
+    const { x, y, width, height } = (await leaf.boundingBox())!
+    await page.mouse.click(x + width / 2, y + height / 2)
+    expect(await page.evaluate(() => document.activeElement!.tagName)).toBe('BODY')
+  }
+})
+
+for (const width of [320, 390, 860]) {
+  test(`the login page fits at ${width}px with text at twice the size`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 })
+    await open(page, true)
+    await page.addStyleTag({ content: 'html { font-size: 200% }' })
+    expect(await page.evaluate(() => document.documentElement.scrollWidth), 'page width in px').toBeLessThanOrEqual(width)
+  })
+}
 
 test('every leaf can be opened with the keyboard alone', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })

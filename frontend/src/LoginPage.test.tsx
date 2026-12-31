@@ -220,6 +220,18 @@ describe('the main button', () => {
     // On a phone the login form is below the screen, so an error there would go unseen
     expect(button(page, name).nextElementSibling!.textContent).toBe('Demo account is missing')
   })
+
+  it('clears a demo error when the tab changes', async () => {
+    fakeServer({ ...signup(true), 'POST /api/auth/demo': jsonResponse(503, { detail: 'Demo account is missing' }) })
+    const page = await renderPage()
+    await click(button(page, DEMO_LINK))
+    await flush()
+    expect(page.querySelector('[role="alert"]')).not.toBeNull()
+
+    await click(tab(page, 'Sign up')!)
+
+    expect(page.querySelector('[role="alert"]')).toBeNull()
+  })
 })
 
 describe('signing up', () => {

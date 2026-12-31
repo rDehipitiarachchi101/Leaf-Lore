@@ -245,14 +245,15 @@ button.tab--active:active { opacity: 0.6; }
   text-align: center;
 }
 .tagline { text-wrap: balance; font-family: var(--display); font-style: italic; color: var(--ink-muted); margin-top: -6px; }
-.login__intro, .login__entry { width: 100%; min-width: 0; display: grid; gap: 18px; justify-items: center; }
+.login__intro, .login__entry { width: 100%; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; justify-items: center; }
 .login__lead { font: 400 clamp(1.5rem, 6.5vw, 1.9rem)/1.15 var(--display); letter-spacing: -0.01em; margin: 0; text-wrap: balance; }
 .login__cluster { width: 170px; }
 .login__cluster svg { display: block; width: 100%; overflow: visible; }
 .login__intro > button { justify-self: stretch; }
 .login__soon { min-height: 1.55em; }
-.login__form { width: 100%; display: grid; gap: 18px; text-align: left; }
-.login__fields { display: grid; gap: 16px; }
+.login__form { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; text-align: left; }
+.login__fields { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.login__fields label { grid-template-columns: minmax(0, 1fr); } /* else the boxes widen the page when text is enlarged */
 .login__fields button { justify-self: stretch; }
 .login .link { justify-self: center; }
 .tabs { display: flex; gap: 24px; border-bottom: 1px solid var(--rule); }

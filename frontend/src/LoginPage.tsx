@@ -36,6 +36,12 @@ export function LoginPage({ onLoggedIn }: { onLoggedIn: (me: Me) => void }) {
     }
   }
 
+  function switchTo(next: Mode) {
+    setMode(next)
+    setError(null)
+    setDemoError(null)
+  }
+
   function handleSubmit(e: FormEvent) {
     e.preventDefault()
     run(() =>
@@ -68,11 +74,11 @@ export function LoginPage({ onLoggedIn }: { onLoggedIn: (me: Me) => void }) {
       <div className="login__entry">
         <div className="card login__form">
           <div className="tabs" role="tablist">
-            <button type="button" role="tab" aria-selected={mode === 'login'} className={mode === 'login' ? 'tab tab--active' : 'tab'} onClick={() => { setMode('login'); setError(null) }}>
+            <button type="button" role="tab" aria-selected={mode === 'login'} className={mode === 'login' ? 'tab tab--active' : 'tab'} onClick={() => switchTo('login')}>
               Log in
             </button>
             {signupOpen && (
-              <button type="button" role="tab" aria-selected={mode === 'signup'} className={mode === 'signup' ? 'tab tab--active' : 'tab'} onClick={() => { setMode('signup'); setError(null) }}>
+              <button type="button" role="tab" aria-selected={mode === 'signup'} className={mode === 'signup' ? 'tab tab--active' : 'tab'} onClick={() => switchTo('signup')}>
                 Sign up
               </button>
             )}
