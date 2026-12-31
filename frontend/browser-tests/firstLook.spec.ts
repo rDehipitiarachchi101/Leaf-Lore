@@ -78,7 +78,7 @@ test('the picture of leaves is out of reach for the mouse and screen readers', a
   }
 })
 
-for (const width of [320, 390, 860]) {
+for (const width of [280, 320, 390, 860]) {
   test(`the login page fits at ${width}px with text at twice the size`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 })
     await open(page, true)
