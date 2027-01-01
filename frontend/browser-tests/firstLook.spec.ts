@@ -64,11 +64,27 @@ for (const width of [280, 320, 390, 1280]) {
     const sheet = (await page.locator('.login__cluster').boundingBox())! // the box around the tilted corners
     const tagline = (await page.locator('.tagline').boundingBox())!
     expect(sheet.y).toBeGreaterThanOrEqual(tagline.y + tagline.height)
-    expect(sheet.y + sheet.height).toBeLessThanOrEqual((await demoButton(page).boundingBox())!.y)
-    expect(sheet.x).toBeGreaterThanOrEqual(0)
-    expect(sheet.x + sheet.width).toBeLessThanOrEqual(width)
+    const button = (await demoButton(page).boundingBox())! // as wide as the column
+    expect(sheet.y + sheet.height).toBeLessThanOrEqual(button.y)
+    expect(sheet.x).toBeGreaterThanOrEqual(button.x)
+    expect(sheet.x + sheet.width).toBeLessThanOrEqual(button.x + button.width)
   })
 }
+
+test.describe('a phone', () => {
+  test.use({ viewport: { width: 320, height: 700 }, hasTouch: true, isMobile: true })
+
+  test('the login tabs are big enough for fingers', async ({ page }) => {
+    await open(page, true)
+    // A narrow letter, like the real one: the fallback fonts are wider and would hide a tab that is too small
+    await page.addStyleTag({ content: '.tab { font-stretch: condensed; font-family: "Arial Narrow", sans-serif; letter-spacing: -1px }' })
+    for (const tab of await page.getByRole('tab').all()) {
+      const { width, height } = (await tab.boundingBox())!
+      expect(width).toBeGreaterThanOrEqual(44)
+      expect(height).toBeGreaterThanOrEqual(44)
+    }
+  })
+})
 
 test('the arrow after the tap hint stays on the line of its last word', async ({ page }) => {
   await open(page)

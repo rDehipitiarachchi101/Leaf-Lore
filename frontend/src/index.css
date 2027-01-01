@@ -359,6 +359,7 @@ button.tab--active:active { opacity: 0.6; }
 /* Fingers need about 44px. Last in the file, so it wins over the sizes above */
 @media (pointer: coarse) {
   button { min-height: 44px; }
+  .tab { min-width: 44px; }
   .theme-picker { gap: 8px; }
   .theme-picker label { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; border-bottom: 0; }
   /* The border would sit at the bottom of the taller box, away from the word */
