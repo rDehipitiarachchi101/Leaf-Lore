@@ -6,8 +6,8 @@ export function SessionEntry({ session }: { session: Session }) {
   return (
     <>
       <p className="eyebrow">{session.localDate} · <strong>{session.pagesRead}</strong> / {pages(session.goalPages)}</p>
-      <p><span className="muted">Pulled forward:</span> {session.pulledForward}</p>
-      <p><span className="muted">Dragged:</span> {session.dragged}</p>
+      <p className="reflection"><span className="muted">Pulled forward:</span> {session.pulledForward}</p>
+      <p className="reflection"><span className="muted">Dragged:</span> {session.dragged}</p>
     </>
   )
 }

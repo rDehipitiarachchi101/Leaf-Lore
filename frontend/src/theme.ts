@@ -6,7 +6,7 @@
 export type ThemeChoice = 'system' | 'light' | 'dark'
 
 /** The phone browser's bar matches the top of the page: --ground in index.css, and the same two in index.html. */
-export const BAR_COLOR = { light: '#e6dfd1', dark: '#0d1916' }
+export const BAR_COLOR = { light: '#f1eadb', dark: '#0d1916' }
 
 const STORAGE_KEY = 'leaflore-theme'
 const darkQuery = () => window.matchMedia('(prefers-color-scheme: dark)')
