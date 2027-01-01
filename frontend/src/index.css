@@ -7,12 +7,12 @@
 
 /* Light: stone, paper and sage under daylight */
 :root {
-  --ground: #e6dfd1;
-  --paper: #f5f0e5;
-  --paper-sunk: #ece5d6;
-  --ink: #26302a;
-  --ink-muted: #3b3e32; /* readable even where two plant shadows overlap (contrast.test.ts) */
-  --rule: rgba(38, 48, 42, 0.14);
+  --ground: #f1eadb;
+  --paper: #fcf7ec;
+  --paper-sunk: #f3ebda;
+  --ink: #2b2a22;
+  --ink-muted: #434135; /* readable even where two plant shadows overlap (contrast.test.ts) */
+  --rule: rgba(43, 42, 34, 0.16);
   --leaf-lit: #93a66c;
   --leaf-shade: #61774a;
   --leaf-vein: #b3c184;
@@ -107,12 +107,9 @@ p { margin: 0.25em 0; }
 .muted { color: var(--ink-muted); }
 .error { color: var(--error); }
 
-/* Small tracked capitals: the label voice used across the app */
+/* Labels: the body letter, a touch smaller, in normal case */
 .eyebrow, label, .facts dt, .tab, .topbar {
-  font-size: 0.72rem;
-  font-weight: 600;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
+  font-size: 0.95rem;
 }
 .eyebrow { color: var(--ink-muted); margin-bottom: 0.6em; }
 
@@ -143,24 +140,19 @@ label { display: grid; gap: 8px; color: var(--ink-muted); }
 
 input, textarea {
   font: 1rem/1.5 var(--body);
-  letter-spacing: normal;
-  text-transform: none;
   color: var(--ink);
   background: var(--paper-sunk);
-  border: 0;
-  border-bottom: 1px solid var(--rule);
-  border-radius: 2px 2px 0 0;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
   padding: 10px 12px;
   resize: vertical;
 }
-input:focus-visible, textarea:focus-visible { outline: none; border-bottom-color: var(--gold); box-shadow: 0 1px 0 var(--gold); }
+input:focus-visible, textarea:focus-visible { outline: none; border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold); }
 button:focus-visible { outline: 1px solid var(--gold); outline-offset: 3px; }
 
 button {
-  font: 600 0.78rem/1 var(--body);
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  border-radius: 2px;
+  font: 600 1rem/1.2 var(--body);
+  border-radius: 10px;
   padding: 12px 18px;
   border: 1px solid var(--rule);
   background: transparent;
@@ -199,7 +191,7 @@ button.tab--active:active { opacity: 0.6; }
 
 /* Gold foil wordmark */
 .foil-text { display: block; width: min(100%, 420px); height: auto; overflow: visible; }
-.foil-text text { font: 400 50px var(--display); letter-spacing: -0.01em; text-transform: none; fill: var(--gold); }
+.foil-text text { font: 400 50px var(--display); letter-spacing: -0.01em; fill: var(--gold); }
 .foil-text--small { width: 132px; }
 .foil-text--small text { font-size: 44px; }
 
@@ -247,8 +239,18 @@ button.tab--active:active { opacity: 0.6; }
 .tagline { text-wrap: balance; font-family: var(--display); font-style: italic; color: var(--ink-muted); margin-top: -6px; }
 .login__intro, .login__entry { width: 100%; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; justify-items: center; }
 .login__lead { font: 400 clamp(1.5rem, 6.5vw, 1.9rem)/1.15 var(--display); letter-spacing: -0.01em; margin: 0; text-wrap: balance; }
-.login__cluster { width: 170px; }
-.login__cluster svg { display: block; width: 100%; overflow: visible; }
+/* One page of a reading journal, laid down by hand. Narrower than its column, so the tilted corners stay inside it */
+.login__cluster {
+  width: calc(100% - 12px);
+  max-width: 330px;
+  padding: 14px 22px 12px;
+  background: var(--paper);
+  border-radius: 2px;
+  box-shadow: 0 1px 1px rgba(var(--shadow-rgb), calc(var(--shadow-strength) * 0.6)), 0 10px 20px -10px rgba(var(--shadow-rgb), var(--shadow-strength));
+  transform: rotate(-1.6deg);
+}
+.login__cluster svg { display: block; width: 164px; margin: 0 auto 8px; overflow: visible; }
+.login__cluster p { font: 400 1.1rem/1.4 var(--display); text-align: left; margin: 0; }
 .login__intro > button { justify-self: stretch; }
 .login__soon { min-height: 1.55em; }
 .login__form { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; text-align: left; }
@@ -260,7 +262,7 @@ button.tab--active:active { opacity: 0.6; }
 .tabs { display: flex; gap: 24px; border-bottom: 1px solid var(--rule); }
 .tab { border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px; padding: 8px 0 12px; color: var(--ink-muted); border-radius: 0; }
 .tab--active { color: var(--ink); border-bottom-color: var(--gold-ink); }
-.hint { font-size: 0.82rem; font-weight: 400; letter-spacing: normal; text-transform: none; }
+.hint { font-size: 0.9rem; }
 
 /* Side by side on wide screens, so the form needs no scrolling */
 @media (min-width: 860px) {
@@ -276,7 +278,7 @@ button.tab--active:active { opacity: 0.6; }
 .book__progress { margin-top: 18px; }
 /* Two columns, or one where they would be under 7.7rem, too narrow for a long word */
 .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, max(7.7rem, (100% - 24px) / 2)), 1fr)); gap: 14px 24px; margin: 0; }
-.facts dt { color: var(--ink-muted); font-size: 0.66rem; }
+.facts dt { color: var(--ink-muted); }
 .facts dd { margin: 2px 0 0; overflow-wrap: anywhere; }
 @media (min-width: 860px) {
   .book { grid-template-columns: 1.4fr 1fr; align-items: start; }
@@ -292,6 +294,9 @@ button.tab--active:active { opacity: 0.6; }
 .log .link { justify-self: start; }
 
 /* Cluster */
+.tap-hint { font: italic 400 1.1rem/1.4 var(--display); color: var(--ink-muted); }
+.tap-hint span { white-space: nowrap; } /* the arrow never wraps to a line of its own */
+.tap-hint svg { width: 26px; height: 24px; margin-left: 6px; vertical-align: -9px; fill: none; stroke: var(--gold); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .cluster { display: block; width: 100%; max-height: 360px; margin: 4px 0 8px; overflow: visible; }
 .leaf__lit { fill: var(--leaf-lit); }
 .leaf__shade { fill: var(--leaf-shade); }
@@ -334,6 +339,9 @@ button.tab--active:active { opacity: 0.6; }
 .twig__grain { stroke: var(--bark-grain); stroke-width: 0.35; fill: none; stroke-linecap: round; opacity: 0.8; }
 
 /* Reflections */
+/* The reader's own words get the book letter; the labels before them stay small */
+.reflection { font: 400 1.1rem/1.5 var(--display); }
+.reflection .muted { font: 0.95rem var(--body); }
 /* A long unbroken word must wrap, or it stretches the whole page */
 .entries { list-style: none; padding: 0; margin: 0; display: grid; gap: 0; overflow-wrap: anywhere; }
 .entries li { border-top: 1px solid var(--rule); padding: 16px 0; display: grid; gap: 6px; }

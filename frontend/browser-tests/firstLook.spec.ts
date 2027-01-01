@@ -57,6 +57,35 @@ for (const [width, height] of [[390, 844], [375, 667], [1280, 800]]) {
   })
 }
 
+for (const width of [280, 320, 390, 1280]) {
+  test(`the tilted paper sheet stays clear of its neighbors at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 })
+    await open(page)
+    const sheet = (await page.locator('.login__cluster').boundingBox())! // the box around the tilted corners
+    const tagline = (await page.locator('.tagline').boundingBox())!
+    expect(sheet.y).toBeGreaterThanOrEqual(tagline.y + tagline.height)
+    expect(sheet.y + sheet.height).toBeLessThanOrEqual((await demoButton(page).boundingBox())!.y)
+    expect(sheet.x).toBeGreaterThanOrEqual(0)
+    expect(sheet.x + sheet.width).toBeLessThanOrEqual(width)
+  })
+}
+
+test('the arrow after the tap hint stays on the line of its last word', async ({ page }) => {
+  await open(page)
+  await demoButton(page).click()
+  const hint = page.locator('.tap-hint')
+  for (let width = 280; width <= 420; width += 5) {
+    await page.setViewportSize({ width, height: 800 })
+    const [word, arrow] = await hint.evaluate((p) => {
+      const range = document.createRange()
+      range.selectNodeContents(p.querySelector('span')!.firstChild!)
+      return [range.getBoundingClientRect(), p.querySelector('svg')!.getBoundingClientRect()].map(({ top, bottom }) => ({ top, bottom }))
+    })
+    expect(arrow.top, `at ${width}px`).toBeLessThan(word.bottom)
+    expect(arrow.bottom, `at ${width}px`).toBeGreaterThan(word.top)
+  }
+})
+
 test('Tab goes from the demo button to the form, past the picture of leaves', async ({ page }) => {
   await open(page)
   await page.keyboard.press('Tab')

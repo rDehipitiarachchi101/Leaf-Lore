@@ -14,7 +14,7 @@ const sittings: Session[] = [20, 14, 20, 20, 20, 11, 20, 20].map((pagesRead, id)
 const placed = sittings.map((session, i) => ({ session, ...leafPosition(i, SPACING) }))
 const nothing = () => {}
 
-/** A picture of what the app grows. Only decoration: inert takes it away from the mouse, the keyboard and screen readers. */
+/** A picture of what the app grows, on a sheet of paper with a made-up reflection. Only decoration: inert takes it away from the mouse, the keyboard and screen readers. */
 export function LoginCluster() {
   return (
     <div className="login__cluster" inert aria-hidden="true">
@@ -27,6 +27,7 @@ export function LoginCluster() {
           <Leaf key={session.id} session={session} x={x} y={y} isToday={false} open={false} tabStop={false} onToggle={nothing} onShow={nothing} />
         ))}
       </svg>
+      <p>One more lantern lit</p>
     </div>
   )
 }

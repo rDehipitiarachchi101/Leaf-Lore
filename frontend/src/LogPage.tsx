@@ -171,7 +171,10 @@ export function LogPage({ me, onLogout }: { me: Me; onLogout: () => void | Promi
             <p className="muted">No leaves yet. Log a sitting to grow the first one.</p>
           ) : (
             <>
-              <p className="muted">Tap a leaf to reread that sitting.</p>
+              <p className="tap-hint">
+                Tap a leaf to reread that{' '}
+                <span>sitting.<svg viewBox="0 0 26 24" aria-hidden="true"><path d="M2 4 C12 2 20 8 19 20 M13.5 15 L19 21 L23.5 14" /></svg></span>
+              </p>
               <Cluster sessions={sessions} today={today} />
             </>
           )}
