@@ -46,8 +46,8 @@ export type Me = {
 }
 
 /**
- * The server answered with an error. Any other error from these calls means no complete answer came,
- * so a write may still have happened.
+ * The app itself answered with an error. Any other error from these calls, including a proxy's 502 or 504,
+ * means no complete answer came, so a write may still have happened.
  */
 export class ApiError extends Error {
   readonly status: number
@@ -63,6 +63,9 @@ export const UNAUTHORIZED_EVENT = 'leaflore:unauthorized'
 // Without a limit, a server that never answers leaves the page waiting forever. It is longer than the 10 s the
 // backend allows one database query, so a single stuck query still gets its own error back.
 const REQUEST_TIME_LIMIT_MS = 15_000
+
+// The proxy in front of the app sends these itself when the app is down, restarting or too slow
+const PROXY_ERRORS = [502, 504]
 
 /** Spring Security puts the CSRF token in a readable cookie; it must be echoed back in a header. */
 function csrfToken(): string | null {
@@ -88,6 +91,8 @@ async function request<T>(url: string, init: RequestInit = {}): Promise<T> {
     }
     const res = await fetch(url, { ...init, headers, credentials: 'same-origin', signal })
     if (!res.ok) {
+      // Not the app's answer, so treat it like a lost connection (see the catch): a write may still have happened
+      if (PROXY_ERRORS.includes(res.status)) throw new Error(`No answer from the app: ${res.status}`)
       if (res.status === 401 && !url.startsWith('/api/auth/')) {
         window.dispatchEvent(new Event(UNAUTHORIZED_EVENT))
       }
