@@ -1,5 +1,6 @@
 // Long text from a reader or a book must wrap, not stretch the page sideways: on a stretched page the leaves
-// can't be tapped. jsdom does no layout, so this needs a real browser.
+// can't be tapped. On the narrowest phones, a very long title must also fold so that the leaves aren't pushed far
+// down. jsdom does no layout, so this needs a real browser.
 import { expect, test, type Page } from '@playwright/test'
 import type { CurrentRead, Me, Session } from '../src/api'
 
@@ -90,3 +91,43 @@ for (const width of [375, 1024]) {
     }
   })
 }
+
+test.describe('320px wide', () => {
+  test.use({ viewport: { width: 320, height: 800 } })
+
+  test('the book card leaves out its catalog numbers, and long facts stay inside it', async ({ page }) => {
+    const book = { ...read.book, isbn: '9780000000000', asin: 'B0WMWMWMWM', averageRating: 4.27, genre: 'Autobiographical historical fiction', format: LONG_WORD }
+    await cannedApi(page, { me, read: { ...read, book }, session })
+    await page.goto('/')
+    await expect(page.getByRole('heading', { name: 'Reflections' })).toBeVisible()
+
+    const card = page.locator('.book')
+    await expect(card).toContainText(book.genre)
+    for (const hidden of [book.isbn, book.asin, '4.27', 'Avg rating', 'ISBN', 'ASIN']) await expect(card).not.toContainText(hidden)
+
+    const edge = await card.evaluate((element) => element.getBoundingClientRect().right - parseFloat(getComputedStyle(element).paddingRight))
+    const textEdges = await page.locator('.facts dd').evaluateAll((values) =>
+      values.map((value) => {
+        const text = document.createRange()
+        text.selectNodeContents(value)
+        return text.getBoundingClientRect().right
+      }),
+    )
+    expect(Math.max(...textEdges)).toBeLessThanOrEqual(edge + 0.5)
+  })
+
+  test('a very long title takes three lines until it is opened', async ({ page }) => {
+    const title = 'A Very Long Title '.repeat(30).trim()
+    await cannedApi(page, { me, read: { ...read, book: { ...read.book, title } }, session })
+    await page.goto('/')
+    await expect(page.getByRole('heading', { name: 'Reflections' })).toBeVisible()
+
+    const titleLines = () =>
+      page.locator('.book h1').evaluate((h1) => h1.clientHeight / parseFloat(getComputedStyle(h1).lineHeight))
+    // Three lines plus a little padding for letter tails is about 3.1
+    expect(await titleLines(), 'title height in lines, folded').toBeLessThan(3.5)
+
+    await page.getByRole('button', { name: 'Show full title' }).click()
+    await expect.poll(titleLines, { message: 'title height in lines, opened' }).toBeGreaterThan(3.5)
+  })
+})

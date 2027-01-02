@@ -83,12 +83,16 @@ describe('missing details', () => {
   })
 
   it('shows only the facts it has', async () => {
-    const page = await show({ genre: '  ', format: '', publishedDate: null, averageRating: 0, isbn: null })
-    expect(factNames(page)).toEqual(['Avg rating', 'ASIN'])
+    expect(factNames(await show({ format: '  ', publishedDate: null }))).toEqual(['Genre'])
+  })
+
+  it('leaves the facts out when it has none', async () => {
+    const page = await show({ genre: '  ', format: '', publishedDate: null })
+    expect(page.querySelector('.facts')).toBeNull() // or an empty column with its line would stay
   })
 
   it('shows every fact of a complete book', async () => {
-    expect(factNames(await show({}))).toEqual(['Genre', 'Format', 'Published', 'Avg rating', 'ISBN', 'ASIN'])
+    expect(factNames(await show({}))).toEqual(['Genre', 'Format', 'Published'])
   })
 })
 

@@ -100,13 +100,15 @@ export function LogPage({ me, onLogout }: { me: Me; onLogout: () => void | Promi
 
   const topBar = (
     <nav className="topbar">
-      <FoilText className="foil-text--small">Leaf & Lore</FoilText>
+      <FoilText small>Leaf & Lore</FoilText>
       <span className="topbar__who">
         <ThemePicker />
         <span>
           {me.displayName}
           {me.demo && ' · demo'}
         </span>
+      </span>
+      <span className="topbar__out">
         <LogoutButton onLogout={onLogout}>Log out</LogoutButton>
       </span>
     </nav>
@@ -140,10 +142,7 @@ export function LogPage({ me, onLogout }: { me: Me; onLogout: () => void | Promi
     ['Genre', book.genre],
     ['Format', book.format],
     ['Published', book.publishedDate],
-    ['Avg rating', book.averageRating],
-    ['ISBN', book.isbn],
-    ['ASIN', book.asin],
-  ].filter(([, value]) => value !== null && String(value).trim() !== '')
+  ].filter(([, value]) => value !== null && value.trim() !== '')
   const reflectionsLeft = sessions.length - reflectionsShown
 
   return (
@@ -156,14 +155,31 @@ export function LogPage({ me, onLogout }: { me: Me; onLogout: () => void | Promi
           <p className="book__byline">{book.authors.trim() || 'Unknown author'}</p>
           <p className="muted book__progress">{progress} · Daily goal {pages(goal)}</p>
         </div>
-        <dl className="facts">
-          {facts.map(([name, value]) => (
-            <div key={name}><dt>{name}</dt><dd>{value}</dd></div>
-          ))}
-        </dl>
+        {facts.length > 0 && (
+          <dl className="facts">
+            {facts.map(([name, value]) => (
+              <div key={name}><dt>{name}</dt><dd>{value}</dd></div>
+            ))}
+          </dl>
+        )}
       </header>
 
       <div className="garden">
+        <section className="card">
+          <h2>The cluster so far</h2>
+          {sessions.length === 0 ? (
+            <p className="muted">No leaves yet. Log a sitting to grow the first one.</p>
+          ) : (
+            <>
+              <p className="tap-hint">
+                Tap a leaf to reread that{' '}
+                <span>sitting.<svg viewBox="0 0 26 24" aria-hidden="true"><path d="M2 4 C12 2 20 8 19 20 M13.5 15 L19 21 L23.5 14" /></svg></span>
+              </p>
+              <Cluster sessions={sessions} today={today} />
+            </>
+          )}
+        </section>
+
         <section className="card">
           <h2>Today's leaf</h2>
           {/* The demo is shared and the server refuses its writes, so don't offer a form that can't save */}
@@ -186,15 +202,6 @@ export function LogPage({ me, onLogout }: { me: Me; onLogout: () => void | Promi
               <button className="primary" type="submit" disabled={saving}>{saving ? 'Growing…' : 'Grow a leaf'}</button>
               {saveError && <p role="alert" className="error">{saveError}</p>}
             </form>
-          )}
-        </section>
-
-        <section className="card">
-          <h2>The cluster so far</h2>
-          {sessions.length === 0 ? (
-            <p className="muted">No leaves yet. Log a sitting to grow the first one.</p>
-          ) : (
-            <Cluster sessions={sessions} today={today} />
           )}
         </section>
       </div>

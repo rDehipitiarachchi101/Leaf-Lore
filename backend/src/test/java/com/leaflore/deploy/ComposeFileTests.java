@@ -51,6 +51,24 @@ class ComposeFileTests {
 		assertThatIllegalStateException().isThrownBy(() -> compose.environment("db"));
 	}
 
+	@Test
+	void listsPortsAsWritten() throws IOException {
+		assertThat(compose("""
+				ports:
+				  - "127.0.0.1:5433:5432"
+				  - "5433:5432"
+				  - "5432"
+				  - "${UNSET:-127.0.0.1}:80:80"
+				""").ports()).containsExactly("127.0.0.1:5433:5432", "5433:5432", "5432", "127.0.0.1:80:80");
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = { "ports: [{target: 5432, published: 5433}]", "extends: {service: base}" })
+	void refusesPortsItCannotRead(String settings) throws IOException {
+		ComposeFile compose = compose(settings);
+		assertThatIllegalStateException().isThrownBy(compose::ports);
+	}
+
 	private ComposeFile compose(String db) throws IOException {
 		Path file = folder.resolve("compose.yml");
 		Files.writeString(file, "services:\n  db:\n" + db.indent(4));

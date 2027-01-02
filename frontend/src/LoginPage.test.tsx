@@ -178,6 +178,62 @@ describe('sign up availability', () => {
   })
 })
 
+describe('the main button', () => {
+  const DEMO = 'Wander the demo garden'
+  const DEMO_LINK = 'Or wander the demo garden →'
+  const mainButtons = (page: HTMLElement) => [...page.querySelectorAll('button.primary')].map((b) => b.textContent)
+  const signup = (open: boolean) => ({ 'GET /api/auth/options': jsonResponse(200, { signupOpen: open }) })
+
+  it.each([
+    ['signup is closed', signup(false)],
+    ['the options request fails', { 'GET /api/auth/options': jsonResponse(500, {}) }],
+    ['the server has not answered', { 'GET /api/auth/options': deferred<Response>() }],
+  ])('is the demo when %s', async (_, options) => {
+    const demo = { ...me, demo: true }
+    fakeServer({ ...options, 'POST /api/auth/demo': jsonResponse(200, demo) })
+    const page = await renderPage()
+
+    expect(mainButtons(page)).toEqual([DEMO])
+    expect(() => button(page, DEMO_LINK)).toThrow()
+
+    await click(button(page, DEMO))
+    await flush()
+    expect(onLoggedIn).toHaveBeenCalledWith(demo)
+  })
+
+  it('is the form when signup is open, and the demo is a link', async () => {
+    fakeServer(signup(true))
+    const page = await renderPage()
+
+    expect(mainButtons(page)).toEqual(['Log in'])
+    expect(() => button(page, DEMO)).toThrow()
+    expect(button(page, DEMO_LINK).className).toBe('link')
+  })
+
+  it.each([[false, DEMO], [true, DEMO_LINK]])('shows a demo error right after its button (signup open: %s)', async (open, name) => {
+    fakeServer({ ...signup(open), 'POST /api/auth/demo': jsonResponse(503, { detail: 'Demo account is missing' }) })
+    const page = await renderPage()
+
+    await click(button(page, name))
+    await flush()
+
+    // On a phone the login form is below the screen, so an error there would go unseen
+    expect(button(page, name).nextElementSibling!.textContent).toBe('Demo account is missing')
+  })
+
+  it('clears a demo error when the tab changes', async () => {
+    fakeServer({ ...signup(true), 'POST /api/auth/demo': jsonResponse(503, { detail: 'Demo account is missing' }) })
+    const page = await renderPage()
+    await click(button(page, DEMO_LINK))
+    await flush()
+    expect(page.querySelector('[role="alert"]')).not.toBeNull()
+
+    await click(tab(page, 'Sign up')!)
+
+    expect(page.querySelector('[role="alert"]')).toBeNull()
+  })
+})
+
 describe('signing up', () => {
   async function openSignup() {
     const server = fakeServer({
