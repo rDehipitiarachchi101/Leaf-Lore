@@ -21,4 +21,6 @@ COPY --from=build /build/extracted/application/ ./
 USER leaflore
 ENV SPRING_PROFILES_ACTIVE=prod
 EXPOSE 8080
-ENTRYPOINT ["java", "-XX:MaxRAMPercentage=60", "-jar", "app.jar"]
+# After running out of memory Java can stay up without answering, and Docker restarts only a container that exits.
+# A safety net: this does not prevent running out of memory.
+ENTRYPOINT ["java", "-XX:MaxRAMPercentage=60", "-XX:+ExitOnOutOfMemoryError", "-jar", "app.jar"]
